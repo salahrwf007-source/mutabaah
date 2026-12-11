@@ -24,6 +24,7 @@ import {
   toggleSantriActive,
 } from '../lib/api';
 import type { CreatedCredential } from '../lib/api';
+import { useBackHandler } from '../lib/backNavigation';
 import { downloadCredentialCardPng } from '../lib/pngCards';
 import type { SantriAccountRow } from '../types/ibadah';
 
@@ -59,6 +60,10 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useBackHandler(showDirectoryModal, () => setShowDirectoryModal(false));
+  useBackHandler(activeCredential !== null, () => setActiveCredential(null));
+  useBackHandler(confirmDeleteTarget !== null, () => setConfirmDeleteTarget(null));
 
   const loadSantris = useCallback(async () => {
     setLoading(true);

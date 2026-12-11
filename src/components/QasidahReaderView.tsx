@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft,
   Check,
   Languages,
   Loader2,
@@ -50,8 +49,6 @@ interface WakeLockSentinelLike {
 interface QasidahReaderViewProps {
   qasidahId: string;
   dataUrl: string;
-  backLabel?: string;
-  onExit: () => void;
 }
 
 const PREFS_STORAGE_KEY = 'mutabaah_qasidah_prefs_v1';
@@ -91,8 +88,6 @@ function savePrefs(prefs: QasidahPrefs) {
 export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
   qasidahId,
   dataUrl,
-  backLabel = 'Daftar Qasidah',
-  onExit,
 }) => {
   const initialPrefs = useMemo(() => readPrefs(), []);
   const cached = qasidahCache.get(qasidahId) || null;
@@ -211,18 +206,8 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
       <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-slate-50 dark:bg-[#11151A] text-slate-900 dark:text-[#ECE5D8]">
         {/* Top Toolbar */}
         <header className="shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#11151A]/95 backdrop-blur-sm pt-safe">
-          <div className="mx-auto flex h-13 max-w-[760px] items-center justify-between gap-1 px-2 sm:px-4">
-            <button
-              type="button"
-              onClick={onExit}
-              aria-label={`Kembali ke ${backLabel}`}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">{backLabel}</span>
-            </button>
-
-            <div className="min-w-0 flex-1 text-center px-1">
+          <div className="mx-auto flex h-13 max-w-[760px] items-center justify-between gap-2 px-3 sm:px-4">
+            <div className="min-w-0 flex-1 text-left">
               <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
                 {data?.title_latin || 'Memuat...'}
               </div>
@@ -345,13 +330,6 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
           ) : error || !data ? (
             <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-white dark:bg-slate-900 p-6 text-center text-xs text-rose-700 dark:text-rose-400">
               <p>{error || 'Data qasidah tidak tersedia.'}</p>
-              <button
-                type="button"
-                onClick={onExit}
-                className="mt-4 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-xs font-semibold text-slate-900 dark:text-slate-100"
-              >
-                Kembali
-              </button>
             </div>
           ) : (
             <div className="mx-auto max-w-[740px] space-y-2.5 sm:space-y-3 pb-8">

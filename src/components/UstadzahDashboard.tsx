@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   BookOpenCheck,
   ClipboardCheck,
   Download,
@@ -16,6 +15,7 @@ import {
   formatWibDate,
   formatWibTime,
 } from '../lib/api';
+import { useBackHandler } from '../lib/backNavigation';
 import { downloadDailyLogCardPng } from '../lib/pngCards';
 import { MenuCardIllustration } from '../lib/menuCardIllustrations';
 import { useAppTheme } from '../lib/theme';
@@ -95,6 +95,9 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState('');
 
+  useBackHandler(navTab !== 'home', () => setNavTab('home'));
+  useBackHandler(selectedLog !== null, () => setSelectedLog(null));
+
   const handleOpenDetail = async (log: UstadzahDailyLogView) => {
     setSelectedLog(log);
     setAuditItems([]);
@@ -124,25 +127,12 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md no-print">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
-            {navTab !== 'home' ? (
-              <button
-                type="button"
-                onClick={() => setNavTab('home')}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 -ml-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 whitespace-nowrap shrink-0"
-              >
-                <ArrowLeft className="h-4 w-4 text-emerald-600" />
-                <span>Menu Admin</span>
-              </button>
-            ) : (
-              <>
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
-                  <BookOpenCheck className="h-4 w-4" />
-                </div>
-                <span className="text-sm sm:text-base font-bold text-slate-900 whitespace-nowrap truncate">
-                  Mutabaah
-                </span>
-              </>
-            )}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <BookOpenCheck className="h-4 w-4" />
+            </div>
+            <span className="text-sm sm:text-base font-bold text-slate-900 whitespace-nowrap truncate">
+              Mutabaah
+            </span>
           </div>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600">
@@ -216,8 +206,8 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
               <div>
                 {serverInfo.mode !== 'supabase' ? (
                   <>
-                    <span className="font-semibold">Penyimpanan Cloud Supabase belum aktif: </span>
-                    <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> belum dipasang di environment server. Data santri &amp; jadwal saat ini tersimpan di penyimpanan lokal server (tidak sinkron ke Supabase Cloud / APK).
+                    <span className="font-semibold">Edge Function Supabase belum terhubung: </span>
+                    Pastikan Edge Function <code className="font-mono">ibadah-api</code> sudah di-deploy ke Supabase dan <code className="font-mono">VITE_API_BASE_URL</code> / <code className="font-mono">VITE_SUPABASE_URL</code> mengarah ke proyek Supabase Anda.
                   </>
                 ) : (
                   <>
@@ -280,33 +270,18 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
       ) : (
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 space-y-6">
           {navTab === 'yasin' ? (
-            <YasinReaderView
-              backLabel="Menu"
-              onExit={() => setNavTab('home')}
-            />
+            <YasinReaderView />
           ) : navTab === 'wirid' ? (
-            <WiridBacaanView
-              backLabel="Kembali ke Menu Admin"
-              onBack={() => setNavTab('home')}
-            />
+            <WiridBacaanView />
           ) : navTab === 'tahlil' ? (
             <WiridReaderView
               wiridId="tahlil"
               dataUrl="/data/tahlil.json"
-              backLabel="Menu"
-              onExit={() => setNavTab('home')}
             />
           ) : navTab === 'qasidah' ? (
-            <QasidahView
-              backLabel="Kembali ke Menu Admin"
-              onBack={() => setNavTab('home')}
-            />
+            <QasidahView />
           ) : isPlaceholder ? (
-            <BacaanPlaceholderView
-              bacaanKey={navTab as BacaanKey}
-              backLabel="Kembali ke Menu Admin"
-              onBack={() => setNavTab('home')}
-            />
+            <BacaanPlaceholderView bacaanKey={navTab as BacaanKey} />
           ) : (
             <>
               <h1 className="text-base sm:text-lg font-bold text-slate-900">

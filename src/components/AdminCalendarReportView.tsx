@@ -9,6 +9,7 @@ import {
   Download,
   Eye,
   FileEdit,
+  FileText,
   Loader2,
   Maximize2,
   Minimize2,
@@ -29,11 +30,13 @@ import type {
   UstadzahLogsResponse,
   UstadzahMonthSummaryResponse,
 } from '../lib/api';
+import { useBackHandler } from '../lib/backNavigation';
 import { SHOLAT_LIST } from '../types/ibadah';
 import type {
   MonthCalendarDaySummary,
   UstadzahDailyLogView,
 } from '../types/ibadah';
+import { SantriFullReportModal } from './SantriFullReportModal';
 
 interface AdminCalendarReportViewProps {
   token: string | null;
@@ -112,6 +115,15 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
   const [kelasFilter, setKelasFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
   const [search, setSearch] = useState('');
+  const [selectedSantriForCard, setSelectedSantriForCard] = useState<{
+    santri_id: string;
+    nama_lengkap: string;
+    kelas: string;
+    kamar: string;
+    kelas_kamar: string;
+  } | null>(null);
+
+  useBackHandler(isExpanded, () => setIsExpanded(false));
 
   const [monthData, setMonthData] = useState<UstadzahMonthSummaryResponse | null>(null);
   const [monthLoading, setMonthLoading] = useState(false);
@@ -590,16 +602,23 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                 return (
                   <div
                     key={row.santri_id}
-                    onClick={() => log && onOpenDetail(log)}
-                    className={`px-4 py-3.5 transition-colors ${
-                      log ? 'cursor-pointer active:bg-slate-50' : 'bg-slate-50/40'
+                    onClick={() => setSelectedSantriForCard(row)}
+                    className={`px-4 py-3.5 transition-colors cursor-pointer hover:bg-slate-50 active:bg-slate-100/70 ${
+                      log ? '' : 'bg-slate-50/40'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 truncate">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSantriForCard(row);
+                          }}
+                          className="text-left text-sm font-semibold text-slate-900 hover:text-emerald-700 hover:underline underline-offset-2 truncate max-w-full block"
+                        >
                           {row.nama_lengkap}
-                        </div>
+                        </button>
                         <div className="text-[11px] text-slate-500 truncate">{row.kelas_kamar}</div>
                       </div>
 
@@ -709,11 +728,22 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                     return (
                       <tr
                         key={row.santri_id}
-                        onClick={() => log && onOpenDetail(log)}
-                        className={`transition-colors ${log ? 'cursor-pointer hover:bg-slate-50' : 'bg-slate-50/40'}`}
+                        onClick={() => setSelectedSantriForCard(row)}
+                        className={`transition-colors cursor-pointer hover:bg-slate-50 ${
+                          log ? '' : 'bg-slate-50/40'
+                        }`}
                       >
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-900">{row.nama_lengkap}</div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedSantriForCard(row);
+                            }}
+                            className="text-left font-semibold text-slate-900 hover:text-emerald-700 hover:underline underline-offset-2"
+                          >
+                            {row.nama_lengkap}
+                          </button>
                           <div className="text-[11px] text-slate-500">{row.kelas_kamar}</div>
                         </td>
 
@@ -789,19 +819,33 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                         </td>
 
                         <td className="px-4 py-3 text-right">
-                          {log && (
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                onOpenDetail(log);
+                                setSelectedSantriForCard(row);
                               }}
-                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
                             >
-                              <Eye className="h-3.5 w-3.5 text-emerald-600" />
-                              Detail
+                              <FileText className="h-3.5 w-3.5" />
+                              Kartu
                             </button>
-                          )}
+                            {log && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenDetail(log);
+                                }}
+                                title="Detail hari ini & log audit"
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-slate-500" />
+                                Harian
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -990,6 +1034,17 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
       {/* BOTTOM PANEL: Selected Date Report (Split view or Full-Screen Modal) */}
       {!isExpanded && renderBottomReportPanel(false)}
       {isExpanded && renderBottomReportPanel(true)}
+
+      <SantriFullReportModal
+        isOpen={selectedSantriForCard !== null}
+        token={token}
+        userId={userId}
+        santriPreview={selectedSantriForCard}
+        selectedDate={tanggal}
+        isOnline={isOnline}
+        onClose={() => setSelectedSantriForCard(null)}
+        onOpenSingleDayAudit={onOpenDetail}
+      />
     </div>
   );
 };

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronRight, Feather, ScrollText } from 'lucide-react';
-import { QasidahReaderView } from './QasidahReaderView';
+import { ChevronRight, Feather, ScrollText } from 'lucide-react';
 import { renderArabicWithPlainDigits } from '../lib/arabicText';
+import { useBackHandler } from '../lib/backNavigation';
+import { QasidahReaderView } from './QasidahReaderView';
 
 export type QasidahAuthorId = 'al_haddad' | 'al_habsyi' | 'bin_thahir' | 'al_adani';
 
@@ -164,14 +165,12 @@ export const QASIDAH_AUTHORS: QasidahAuthorCollection[] = [
   },
 ];
 
-interface QasidahViewProps {
-  backLabel: string;
-  onBack: () => void;
-}
-
-export const QasidahView: React.FC<QasidahViewProps> = ({ backLabel, onBack }) => {
+export const QasidahView: React.FC = () => {
   const [selectedAuthorId, setSelectedAuthorId] = useState<QasidahAuthorId | null>(null);
   const [selectedQasidah, setSelectedQasidah] = useState<QasidahEntry | null>(null);
+
+  useBackHandler(selectedAuthorId !== null, () => setSelectedAuthorId(null));
+  useBackHandler(selectedQasidah !== null, () => setSelectedQasidah(null));
 
   const selectedAuthor = selectedAuthorId
     ? QASIDAH_AUTHORS.find((a) => a.id === selectedAuthorId) || null
@@ -182,8 +181,6 @@ export const QasidahView: React.FC<QasidahViewProps> = ({ backLabel, onBack }) =
       <QasidahReaderView
         qasidahId={selectedQasidah.id}
         dataUrl={selectedQasidah.dataUrl}
-        backLabel={selectedAuthor?.latinName || 'Daftar Qasidah'}
-        onExit={() => setSelectedQasidah(null)}
       />
     );
   }
@@ -191,29 +188,17 @@ export const QasidahView: React.FC<QasidahViewProps> = ({ backLabel, onBack }) =
   if (selectedAuthor) {
     return (
       <section className="space-y-4">
-        <div className="space-y-2">
-          <div>
-            <button
-              type="button"
-              onClick={() => setSelectedAuthorId(null)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Kembali ke Daftar Pengarang Qasidah
-            </button>
-          </div>
-          <div className="text-center px-2">
-            <h1
-              dir="rtl"
-              lang="ar"
-              className="font-uthmani text-lg sm:text-xl font-normal text-slate-900 leading-relaxed text-center"
-            >
-              {renderArabicWithPlainDigits(selectedAuthor.arabicName)}
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500 text-center">
-              {selectedAuthor.latinName} ({selectedAuthor.deathYearLatin})
-            </p>
-          </div>
+        <div className="text-center px-2">
+          <h1
+            dir="rtl"
+            lang="ar"
+            className="font-uthmani text-lg sm:text-xl font-normal text-slate-900 leading-relaxed text-center"
+          >
+            {renderArabicWithPlainDigits(selectedAuthor.arabicName)}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500 text-center">
+            {selectedAuthor.latinName} ({selectedAuthor.deathYearLatin})
+          </p>
         </div>
 
         {selectedAuthor.qasidahs.length === 0 ? (
@@ -231,14 +216,6 @@ export const QasidahView: React.FC<QasidahViewProps> = ({ backLabel, onBack }) =
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-500">
               Wadah kumpulan qasidah karya <span className="font-semibold text-slate-700">{selectedAuthor.latinName}</span> sudah siap dan masih dikosongkan untuk diisi pada tahap berikutnya.
             </p>
-            <button
-              type="button"
-              onClick={() => setSelectedAuthorId(null)}
-              className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Pilih Pengarang Lain
-            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3">
@@ -290,21 +267,11 @@ export const QasidahView: React.FC<QasidahViewProps> = ({ backLabel, onBack }) =
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Qasidah</h1>
-          <p className="text-xs text-slate-500">
-            Pilih pengarang untuk membuka wadah kumpulan karya qasidah
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {backLabel}
-        </button>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Qasidah</h1>
+        <p className="text-xs text-slate-500">
+          Pilih pengarang untuk membuka wadah kumpulan karya qasidah
+        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">

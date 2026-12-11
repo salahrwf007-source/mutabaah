@@ -21,6 +21,7 @@ import {
   compressBackgroundImage,
   useAppTheme,
 } from '../lib/theme';
+import { useBackHandler } from '../lib/backNavigation';
 import { VECTOR_WALLPAPERS, VectorWallpaperSvg } from '../lib/vectorWallpapers';
 
 interface ThemeSettingsModalProps {
@@ -45,6 +46,8 @@ export const ThemeSettingsModal: React.FC<ThemeSettingsModalProps> = ({ isOpen, 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [processingImage, setProcessingImage] = useState(false);
   const [uploadError, setUploadError] = useState('');
+
+  useBackHandler(isOpen, onClose);
 
   if (!isOpen) return null;
 

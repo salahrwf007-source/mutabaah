@@ -13,6 +13,28 @@ import type {
   UstadzahDailyLogView,
 } from '../types/ibadah';
 
+import { SUPABASE_PROJECT_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase';
+
+const ENV_VARS =
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+
+const EXPLICIT_API_BASE_URL = String(ENV_VARS.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+
+const DERIVED_EDGE_FUNCTION_URL = SUPABASE_PROJECT_URL
+  ? `${SUPABASE_PROJECT_URL.replace(/\/+$/, '')}/functions/v1/ibadah-api`
+  : '';
+
+export const API_BASE_URL = EXPLICIT_API_BASE_URL || DERIVED_EDGE_FUNCTION_URL;
+
+export function resolveApiUrl(url: string): string {
+  if (url.startsWith('/api') && API_BASE_URL) {
+    return `${API_BASE_URL}${url}`;
+  }
+  return url;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -29,16 +51,19 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Requested-With': 'MutabaahApp',
+    ...(SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : {}),
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  } else if (SUPABASE_PUBLISHABLE_KEY) {
+    headers.Authorization = `Bearer ${SUPABASE_PUBLISHABLE_KEY}`;
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(resolveApiUrl(url), {
     cache: 'no-store',
     ...options,
-    credentials: 'include',
+    credentials: API_BASE_URL.startsWith('http') ? 'omit' : 'include',
     headers,
   });
   let data: Record<string, unknown> = {};
@@ -71,9 +96,9 @@ export async function fetchCurrentSession(
   );
 }
 
-export async function logoutSession(): Promise<void> {
+export async function logoutSession(token?: string | null): Promise<void> {
   try {
-    await apiRequest('/api/auth/logout', { method: 'POST' });
+    await apiRequest('/api/auth/logout', { method: 'POST' }, token);
   } catch {
     // Ignore logout errors if offline
   }
@@ -251,6 +276,32 @@ export async function fetchLogAuditHistory(
   );
 }
 
+export interface SantriFullReportResponse {
+  santri: {
+    id: string;
+    nama_lengkap: string;
+    kelas: string;
+    kamar: string;
+    kelas_kamar: string;
+    is_active: boolean;
+    last_login_at: string | null;
+    created_at: string;
+  };
+  tanggal_wib_hari_ini: string;
+  logs: DailyLogRow[];
+}
+
+export async function fetchSantriFullReport(
+  token: string | null | undefined,
+  santriId: string
+): Promise<SantriFullReportResponse> {
+  return apiRequest<SantriFullReportResponse>(
+    `/api/ustadzah/santri/${encodeURIComponent(santriId)}/logs`,
+    {},
+    token
+  );
+}
+
 export async function fetchUstadzahSantriList(
   token?: string | null
 ): Promise<{ items: SantriAccountRow[] }> {
@@ -330,11 +381,20 @@ export function purgeAdminReportCaches(adminUserId?: string, removedSantriId?: s
     const monthPrefix = adminUserId
       ? `mutabaah_admin_month_${adminUserId}_`
       : 'mutabaah_admin_month_';
+    const fullPrefix = adminUserId
+      ? `mutabaah_admin_santri_full_${adminUserId}_`
+      : 'mutabaah_admin_santri_full_';
     const keysToRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
       if (!k) continue;
-      if (k.startsWith(logsPrefix) || k.startsWith(monthPrefix)) {
+      if (
+        k.startsWith(logsPrefix) ||
+        k.startsWith(monthPrefix) ||
+        (removedSantriId
+          ? k.startsWith(`${fullPrefix}${removedSantriId}`)
+          : k.startsWith(fullPrefix))
+      ) {
         keysToRemove.push(k);
       }
     }

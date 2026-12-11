@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowLeft,
   BookOpen,
   Feather,
   HeartHandshake,
@@ -64,14 +63,10 @@ export function isBacaanKey(value: string): value is BacaanKey {
 
 interface BacaanPlaceholderViewProps {
   bacaanKey: BacaanKey;
-  backLabel: string;
-  onBack: () => void;
 }
 
 export const BacaanPlaceholderView: React.FC<BacaanPlaceholderViewProps> = ({
   bacaanKey,
-  backLabel,
-  onBack,
 }) => {
   const item = BACAAN_MENU_ITEMS.find((b) => b.id === bacaanKey) || BACAAN_MENU_ITEMS[0];
   const Icon = item.icon;
@@ -93,14 +88,6 @@ export const BacaanPlaceholderView: React.FC<BacaanPlaceholderViewProps> = ({
         <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500">
           Wadah halaman {item.title} sudah siap dan masih dikosongkan untuk diisi pada tahap berikutnya.
         </p>
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {backLabel}
-        </button>
       </div>
     </section>
   );

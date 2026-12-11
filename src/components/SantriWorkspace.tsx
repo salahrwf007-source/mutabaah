@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   BookOpenCheck,
   Calendar,
   CheckCircle2,
@@ -24,6 +23,7 @@ import {
   formatWibTime,
   saveSantriDailyLog,
 } from '../lib/api';
+import { useBackHandler } from '../lib/backNavigation';
 import { MenuCardIllustration } from '../lib/menuCardIllustrations';
 import { useAppTheme } from '../lib/theme';
 import {
@@ -114,6 +114,8 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
   const [section, setSection] = useState<SantriSection>('home');
   const [activeTab, setActiveTab] = useState<'today' | 'history'>('today');
   const [showThemeSettings, setShowThemeSettings] = useState(false);
+
+  useBackHandler(section !== 'home', () => setSection('home'));
 
   const [loading, setLoading] = useState(!initialCache);
   const [saving, setSaving] = useState(false);
@@ -308,25 +310,12 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
-            {section !== 'home' ? (
-              <button
-                type="button"
-                onClick={() => setSection('home')}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 -ml-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 whitespace-nowrap shrink-0"
-              >
-                <ArrowLeft className="h-4 w-4 text-emerald-600" />
-                <span>Menu Santri</span>
-              </button>
-            ) : (
-              <>
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
-                  <BookOpenCheck className="h-4 w-4" />
-                </div>
-                <span className="text-sm sm:text-base font-bold text-slate-900 whitespace-nowrap truncate">
-                  Mutabaah
-                </span>
-              </>
-            )}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <BookOpenCheck className="h-4 w-4" />
+            </div>
+            <span className="text-sm sm:text-base font-bold text-slate-900 whitespace-nowrap truncate">
+              Mutabaah
+            </span>
           </div>
 
           {section === 'sholat' ? (
@@ -514,38 +503,23 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
           </section>
         </main>
       ) : section === 'yasin' ? (
-        <YasinReaderView
-          backLabel="Menu"
-          onExit={() => setSection('home')}
-        />
+        <YasinReaderView />
       ) : section === 'wirid' ? (
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6">
-          <WiridBacaanView
-            backLabel="Kembali ke Menu Santri"
-            onBack={() => setSection('home')}
-          />
+          <WiridBacaanView />
         </main>
       ) : section === 'tahlil' ? (
         <WiridReaderView
           wiridId="tahlil"
           dataUrl="/data/tahlil.json"
-          backLabel="Menu"
-          onExit={() => setSection('home')}
         />
       ) : section === 'qasidah' ? (
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6">
-          <QasidahView
-            backLabel="Kembali ke Menu Santri"
-            onBack={() => setSection('home')}
-          />
+          <QasidahView />
         </main>
       ) : isBacaan ? (
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6">
-          <BacaanPlaceholderView
-            bacaanKey={section as BacaanKey}
-            backLabel="Kembali ke Menu Santri"
-            onBack={() => setSection('home')}
-          />
+          <BacaanPlaceholderView bacaanKey={section as BacaanKey} />
         </main>
       ) : (
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6 sm:py-7">

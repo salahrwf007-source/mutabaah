@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft,
   Loader2,
   Moon,
   SlidersHorizontal,
@@ -30,11 +29,6 @@ interface YasinPrefs {
   theme: 'light' | 'dark';
   fontSize: number;
   highlightedAyah: number | null;
-}
-
-interface YasinReaderViewProps {
-  onExit: () => void;
-  backLabel?: string;
 }
 
 interface WakeLockSentinelLike {
@@ -308,10 +302,7 @@ const YasinPageCanvas: React.FC<YasinPageCanvasProps> = ({
   );
 };
 
-export const YasinReaderView: React.FC<YasinReaderViewProps> = ({
-  onExit,
-  backLabel = 'Menu',
-}) => {
+export const YasinReaderView: React.FC = () => {
   const initialPrefs = useMemo(() => readPrefs(), []);
   const [data, setData] = useState<YasinData | null>(cachedYasinData);
   const [loading, setLoading] = useState(!cachedYasinData);
@@ -584,15 +575,7 @@ export const YasinReaderView: React.FC<YasinReaderViewProps> = ({
         {/* Thin Top Toolbar + 2px Separator */}
         <header className="shrink-0 border-b-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11151A] pt-safe">
           <div className="mx-auto flex h-12 max-w-[680px] items-center justify-between gap-1 px-1.5 sm:px-3">
-            <button
-              type="button"
-              onClick={onExit}
-              aria-label={`Kembali ke ${backLabel}`}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>{backLabel}</span>
-            </button>
+            <div className="w-[88px] shrink-0" aria-hidden="true" />
 
             <div
               dir="rtl"
@@ -644,13 +627,6 @@ export const YasinReaderView: React.FC<YasinReaderViewProps> = ({
           ) : error || !data ? (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center text-xs text-rose-700 dark:text-rose-400">
               <p>{error || 'Data Surah Yasin tidak tersedia.'}</p>
-              <button
-                type="button"
-                onClick={onExit}
-                className="mt-4 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-xs font-semibold text-slate-900 dark:text-slate-100"
-              >
-                Kembali
-              </button>
             </div>
           ) : (
             <div

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, X } from 'lucide-react';
 import { fetchAdminSholatWindows, saveAdminSholatWindows } from '../lib/api';
+import { useBackHandler } from '../lib/backNavigation';
 import {
   DEFAULT_SHOLAT_WINDOWS,
   SHOLAT_LIST,
@@ -64,6 +65,8 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useBackHandler(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;

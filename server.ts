@@ -696,10 +696,29 @@ function removeSantriFromLocalStore(santriId: string, adminId: string): boolean 
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
-app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const reqOrigin = String(req.headers.origin || '').trim();
+  if (reqOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, X-Requested-With'
+  );
+  res.setHeader(
+    'Access-Control-Allow-Methods',
+    'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+  );
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
+
+  if (req.method.toUpperCase() === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
   next();
 });
 
@@ -2367,6 +2386,115 @@ app.get('/api/ustadzah/santri/:id/credential', requireAuth('ustadzah'), async (r
     });
   } catch {
     res.status(500).json({ error: 'Gagal memuat kartu kredensial santri.' });
+  }
+});
+
+app.get('/api/ustadzah/santri/:id/logs', requireAuth('ustadzah'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminId = req.auth!.id;
+    const santriId = String(req.params.id || '');
+    const wib = getWibInfo();
+
+    if (supabaseAdmin) {
+      let row: {
+        id: string;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+      } | null = null;
+
+      const primary = await supabaseAdmin
+        .from('santri_accounts')
+        .select('id, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at')
+        .eq('id', santriId)
+        .eq('admin_id', adminId)
+        .maybeSingle();
+
+      if (primary.error && isMissingColumnError(primary.error)) {
+        const fallback = await supabaseAdmin
+          .from('santri_accounts')
+          .select('id, nama_lengkap, kelas_kamar, is_active, last_login_at, created_at')
+          .eq('id', santriId)
+          .eq('admin_id', adminId)
+          .maybeSingle();
+        if (fallback.error) {
+          res.status(500).json({ error: 'Gagal memuat data santri.' });
+          return;
+        }
+        row = fallback.data;
+      } else if (primary.error) {
+        res.status(500).json({ error: 'Gagal memuat data santri.' });
+        return;
+      } else {
+        row = primary.data;
+      }
+
+      if (!row) {
+        res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
+        return;
+      }
+
+      const { data: logsData, error: logsErr } = await supabaseAdmin
+        .from('daily_logs')
+        .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+        .eq('santri_id', santriId)
+        .order('tanggal', { ascending: false })
+        .limit(365);
+
+      if (logsErr) {
+        res.status(500).json({ error: 'Gagal memuat riwayat laporan sholat santri.' });
+        return;
+      }
+
+      const kk = splitKelasKamar(row);
+      res.json({
+        santri: {
+          id: row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+        },
+        tanggal_wib_hari_ini: wib.tanggal,
+        logs: (logsData || []) as DailyLogRow[],
+      });
+      return;
+    }
+
+    const found = storeSantris.find((s) => s.id === santriId && s.admin_id === adminId);
+    if (!found) {
+      res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
+      return;
+    }
+
+    const logs = storeLogs
+      .filter((l) => l.santri_id === santriId)
+      .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+      .slice(0, 365);
+
+    res.json({
+      santri: {
+        id: found.id,
+        nama_lengkap: found.nama_lengkap,
+        kelas: found.kelas,
+        kamar: found.kamar,
+        kelas_kamar: found.kelas_kamar,
+        is_active: found.is_active,
+        last_login_at: found.last_login_at,
+        created_at: found.created_at,
+      },
+      tanggal_wib_hari_ini: wib.tanggal,
+      logs,
+    });
+  } catch {
+    res.status(500).json({ error: 'Gagal memuat laporan lengkap santri.' });
   }
 });
 

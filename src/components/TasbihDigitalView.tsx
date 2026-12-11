@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Minus, RotateCcw } from 'lucide-react';
+import { Minus, RotateCcw } from 'lucide-react';
 
 type MilestoneTarget = 0 | 33 | 99 | 100;
 
@@ -38,11 +38,7 @@ function readStoredTasbih(): StoredTasbihState {
   }
 }
 
-interface TasbihDigitalViewProps {
-  onBack: () => void;
-}
-
-export const TasbihDigitalView: React.FC<TasbihDigitalViewProps> = ({ onBack }) => {
+export const TasbihDigitalView: React.FC = () => {
   const [state, setState] = useState<StoredTasbihState>(() => readStoredTasbih());
   const [confirmReset, setConfirmReset] = useState(false);
   const [milestoneFlash, setMilestoneFlash] = useState(false);
@@ -117,14 +113,6 @@ export const TasbihDigitalView: React.FC<TasbihDigitalViewProps> = ({ onBack }) 
       {/* Clean Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <button
-            type="button"
-            onClick={onBack}
-            className="mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Kembali ke Wirid &amp; Bacaan
-          </button>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
             Tasbih Digital
           </h1>

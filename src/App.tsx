@@ -15,12 +15,12 @@ import {
   fetchServerStatus,
   logoutSession,
 } from './lib/api';
+import { BackExitPromptToast } from './lib/backNavigation';
 import { AppThemeBackdrop, ThemeProvider } from './lib/theme';
 import type { AuthResponse, AuthSessionUser, ServerClockInfo } from './types/ibadah';
 
-// Only non-secret UI display profile is stored so the app reopens offline without re-login;
-// actual authentication relies on the HttpOnly server-signed session cookie.
 const SESSION_PROFILE_KEY = 'mutabaah_session_profile_v1';
+const SESSION_TOKEN_KEY = 'mutabaah_session_token_v1';
 
 function readCachedUserProfile(): AuthSessionUser | null {
   try {
@@ -48,10 +48,30 @@ function writeCachedUserProfile(profile: AuthSessionUser | null) {
   }
 }
 
+function readCachedToken(): string | null {
+  try {
+    const t = window.localStorage.getItem(SESSION_TOKEN_KEY);
+    return t && t.includes('.') ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedToken(token: string | null) {
+  try {
+    if (!token) {
+      window.localStorage.removeItem(SESSION_TOKEN_KEY);
+    } else {
+      window.localStorage.setItem(SESSION_TOKEN_KEY, token);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const isOnline = useOnlineStatus();
-  // In-memory Bearer token for immediate post-login requests; persistent reopen uses HttpOnly cookie
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => readCachedToken());
   const [user, setUser] = useState<AuthSessionUser | null>(() => readCachedUserProfile());
   const [serverInfo, setServerInfo] = useState<ServerClockInfo | null>(null);
 
@@ -67,6 +87,11 @@ export default function App() {
 
   const verifyPersistedSession = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    if (!token) {
+      setUser(null);
+      writeCachedUserProfile(null);
+      return;
+    }
     try {
       const res = await fetchCurrentSession(token);
       setUser(res.user);
@@ -75,6 +100,7 @@ export default function App() {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setToken(null);
         setUser(null);
+        writeCachedToken(null);
         writeCachedUserProfile(null);
       }
       // On transient network/offline error, keep cached profile so offline reading works
@@ -91,14 +117,17 @@ export default function App() {
   const handleAuthenticated = (auth: AuthResponse) => {
     setToken(auth.token);
     setUser(auth.user);
+    writeCachedToken(auth.token);
     writeCachedUserProfile(auth.user);
   };
 
   const handleLogout = () => {
+    const currentToken = token;
     setToken(null);
     setUser(null);
+    writeCachedToken(null);
     writeCachedUserProfile(null);
-    logoutSession();
+    logoutSession(currentToken);
   };
 
   return (
@@ -127,6 +156,7 @@ export default function App() {
       )}
 
       <OfflineIndicator />
+      <BackExitPromptToast />
     </ThemeProvider>
   );
 }

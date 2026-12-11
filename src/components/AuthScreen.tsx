@@ -17,6 +17,7 @@ import {
   registerUstadzah,
   setupInitialRegCode,
 } from '../lib/api';
+import { useBackHandler } from '../lib/backNavigation';
 import type { AuthResponse, ServerClockInfo } from '../types/ibadah';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeSettingsModal } from './ThemeSettingsModal';
@@ -57,6 +58,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [showThemeSettings, setShowThemeSettings] = useState(false);
+
+  useBackHandler(showRegisterModal, () => setShowRegisterModal(false));
 
   // Clean up any older cached directory list in localStorage
   useEffect(() => {
@@ -371,34 +374,44 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
 
             {serverInfo && !serverInfo.reg_code_configured && (
-              <form
-                onSubmit={handleClaimRegCode}
-                className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-2.5"
-              >
-                <div className="flex items-start gap-2 text-xs text-amber-900">
+              serverInfo.mode === 'supabase' ? (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2">
                   <KeyRound className="h-4 w-4 text-amber-700 mt-0.5 shrink-0" />
                   <span>
-                    Kode kunci server belum diatur di <code className="font-mono">.env</code>. Aktifkan kode kunci admin terlebih dahulu:
+                    Kode kunci pendaftaran Admin (<code className="font-mono">USTADZAH_REG_CODE</code>) belum dipasang di Secrets Edge Function Supabase. Atur lewat{' '}
+                    <code className="font-mono">supabase secrets set USTADZAH_REG_CODE=...</code> sebelum mendaftarkan Admin baru.
                   </span>
                 </div>
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    value={claimCode}
-                    onChange={(e) => setClaimCode(e.target.value)}
-                    placeholder="Masukkan kode kunci baru"
-                    className="flex-1 min-h-[40px] rounded-lg border border-amber-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
-                    required
-                  />
-                  <button
-                    type="submit"
-                    disabled={regSubmitting}
-                    className="min-h-[40px] rounded-lg bg-amber-700 px-3 text-xs font-semibold text-white hover:bg-amber-800 whitespace-nowrap"
-                  >
-                    Aktifkan
-                  </button>
-                </div>
-              </form>
+              ) : (
+                <form
+                  onSubmit={handleClaimRegCode}
+                  className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start gap-2 text-xs text-amber-900">
+                    <KeyRound className="h-4 w-4 text-amber-700 mt-0.5 shrink-0" />
+                    <span>
+                      Kode kunci server belum diatur di <code className="font-mono">.env</code>. Aktifkan kode kunci admin terlebih dahulu:
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      value={claimCode}
+                      onChange={(e) => setClaimCode(e.target.value)}
+                      placeholder="Masukkan kode kunci baru"
+                      className="flex-1 min-h-[40px] rounded-lg border border-amber-300 bg-white px-3 font-mono text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={regSubmitting}
+                      className="min-h-[40px] rounded-lg bg-amber-700 px-3 text-xs font-semibold text-white hover:bg-amber-800 whitespace-nowrap"
+                    >
+                      Aktifkan
+                    </button>
+                  </div>
+                </form>
+              )
             )}
 
             <form onSubmit={handleAdminRegister} className="mt-4 space-y-3.5">

@@ -1,0 +1,2 @@
+[functions.ibadah-api]
+verify_jwt = false

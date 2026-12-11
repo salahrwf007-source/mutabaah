@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft,
   Check,
   Loader2,
   Minus,
@@ -46,8 +45,6 @@ interface WakeLockSentinelLike {
 interface WiridReaderViewProps {
   wiridId: string;
   dataUrl: string;
-  backLabel?: string;
-  onExit: () => void;
 }
 
 const PREFS_STORAGE_KEY = 'mutabaah_wirid_prefs_v2';
@@ -84,8 +81,6 @@ function savePrefs(prefs: WiridPrefs) {
 export const WiridReaderView: React.FC<WiridReaderViewProps> = ({
   wiridId,
   dataUrl,
-  backLabel = 'Wirid & Bacaan',
-  onExit,
 }) => {
   const initialPrefs = useMemo(() => readPrefs(), []);
   const cached = wiridCache.get(wiridId) || null;
@@ -208,18 +203,8 @@ export const WiridReaderView: React.FC<WiridReaderViewProps> = ({
       <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-slate-50 dark:bg-[#11151A] text-slate-900 dark:text-[#ECE5D8]">
         {/* Top Toolbar */}
         <header className="shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#11151A]/95 backdrop-blur-sm pt-safe">
-          <div className="mx-auto flex h-13 max-w-[740px] items-center justify-between gap-1 px-2 sm:px-4">
-            <button
-              type="button"
-              onClick={onExit}
-              aria-label={`Kembali ke ${backLabel}`}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden xs:inline sm:inline">{backLabel}</span>
-            </button>
-
-            <div className="min-w-0 flex-1 text-center px-1">
+          <div className="mx-auto flex h-13 max-w-[740px] items-center justify-between gap-2 px-3 sm:px-4">
+            <div className="min-w-0 flex-1 text-left">
               <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
                 {data?.title_latin || 'Memuat...'}
               </div>
@@ -327,13 +312,6 @@ export const WiridReaderView: React.FC<WiridReaderViewProps> = ({
           ) : error || !data ? (
             <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-white dark:bg-slate-900 p-6 text-center text-xs text-rose-700 dark:text-rose-400">
               <p>{error || 'Data bacaan tidak tersedia.'}</p>
-              <button
-                type="button"
-                onClick={onExit}
-                className="mt-4 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 text-xs font-semibold text-slate-900 dark:text-slate-100"
-              >
-                Kembali
-              </button>
             </div>
           ) : (
             <div className="mx-auto max-w-[700px] space-y-2 sm:space-y-2.5 pb-8">
