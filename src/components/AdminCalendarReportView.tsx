@@ -1,0 +1,976 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Eye,
+  FileEdit,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  WifiOff,
+} from 'lucide-react';
+import {
+  downloadCsvFile,
+  fetchUstadzahLogs,
+  fetchUstadzahMonthSummary,
+  formatWibDate,
+  formatWibTime,
+} from '../lib/api';
+import type {
+  UstadzahLogsResponse,
+  UstadzahMonthSummaryResponse,
+} from '../lib/api';
+import { SHOLAT_LIST } from '../types/ibadah';
+import type {
+  MonthCalendarDaySummary,
+  UstadzahDailyLogView,
+} from '../types/ibadah';
+
+interface AdminCalendarReportViewProps {
+  token: string | null;
+  userId: string;
+  initialTanggalWib: string;
+  isOnline: boolean;
+  onOpenDetail: (log: UstadzahDailyLogView) => void;
+  onOpenTimeSettings: () => void;
+  onOpenSantriManagement: () => void;
+}
+
+const WEEKDAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+function parseYearMonth(dateStr: string): { year: number; month: number } {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length >= 2 && parts[0] >= 2020 && parts[1] >= 1 && parts[1] <= 12) {
+    return { year: parts[0], month: parts[1] };
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
+
+function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
+  const idx = year * 12 + (month - 1) + delta;
+  const nextYear = Math.floor(idx / 12);
+  const nextMonth = (idx % 12) + 1;
+  return { year: nextYear, month: nextMonth };
+}
+
+function buildCalendarCells(year: number, month: number): (string | null)[] {
+  const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0=Sun..6=Sat
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cells: (string | null)[] = [];
+  for (let i = 0; i < firstWeekday; i += 1) {
+    cells.push(null);
+  }
+  const mm = String(month).padStart(2, '0');
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    cells.push(`${year}-${mm}-${String(day).padStart(2, '0')}`);
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push(null);
+  }
+  return cells;
+}
+
+export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = ({
+  token,
+  userId,
+  initialTanggalWib,
+  isOnline,
+  onOpenDetail,
+  onOpenTimeSettings,
+  onOpenSantriManagement,
+}) => {
+  const [tanggal, setTanggal] = useState(initialTanggalWib);
+  const initialYM = useMemo(() => parseYearMonth(initialTanggalWib), [initialTanggalWib]);
+  const [viewYear, setViewYear] = useState(initialYM.year);
+  const [viewMonth, setViewMonth] = useState(initialYM.month);
+
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [kelasFilter, setKelasFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('semua');
+  const [search, setSearch] = useState('');
+
+  const [monthData, setMonthData] = useState<UstadzahMonthSummaryResponse | null>(null);
+  const [monthLoading, setMonthLoading] = useState(false);
+
+  const [data, setData] = useState<UstadzahLogsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [error, setError] = useState('');
+
+  // Horizontal swipe gesture tracking for the top calendar panel
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const cacheKey = `mutabaah_admin_logs_${userId}_${tanggal}`;
+  const monthCacheKey = `mutabaah_admin_month_${userId}_${viewYear}_${viewMonth}`;
+
+  const readCachedSnapshot = useCallback((): { data: UstadzahLogsResponse; syncedAt: string } | null => {
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { data?: UstadzahLogsResponse; syncedAt?: string };
+      if (!parsed.data || !Array.isArray(parsed.data.items)) return null;
+      return { data: parsed.data, syncedAt: parsed.syncedAt || '' };
+    } catch {
+      return null;
+    }
+  }, [cacheKey]);
+
+  const readCachedMonth = useCallback((): UstadzahMonthSummaryResponse | null => {
+    try {
+      const raw = localStorage.getItem(monthCacheKey);
+      return raw ? (JSON.parse(raw) as UstadzahMonthSummaryResponse) : null;
+    } catch {
+      return null;
+    }
+  }, [monthCacheKey]);
+
+  const loadMonthSummary = useCallback(async () => {
+    if (!navigator.onLine) {
+      const cached = readCachedMonth();
+      if (cached) setMonthData(cached);
+      return;
+    }
+    setMonthLoading(true);
+    try {
+      const res = await fetchUstadzahMonthSummary(token, viewYear, viewMonth);
+      setMonthData(res);
+      try {
+        localStorage.setItem(monthCacheKey, JSON.stringify(res));
+      } catch {
+        // Ignore storage quota errors
+      }
+    } catch {
+      const cached = readCachedMonth();
+      if (cached) setMonthData(cached);
+    } finally {
+      setMonthLoading(false);
+    }
+  }, [token, viewYear, viewMonth, monthCacheKey, readCachedMonth]);
+
+  const loadLogs = useCallback(
+    async (silent = false) => {
+      if (!navigator.onLine) {
+        const cached = readCachedSnapshot();
+        if (cached) {
+          setData(cached.data);
+        } else if (data && data.tanggal !== tanggal) {
+          setData(null);
+        }
+        setLoading(false);
+        setIsSyncing(false);
+        setError('');
+        return;
+      }
+
+      if (silent) {
+        setIsSyncing(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+
+      try {
+        const res = await fetchUstadzahLogs(token, {
+          tanggal,
+          kelas: kelasFilter,
+          status: statusFilter,
+          search,
+          page: 1,
+          pageSize: 500,
+        });
+        const nowIso = new Date().toISOString();
+        setData(res);
+
+        if (!kelasFilter && statusFilter === 'semua' && !search) {
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify({ data: res, syncedAt: nowIso }));
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+      } catch (err) {
+        if (!navigator.onLine) {
+          const cached = readCachedSnapshot();
+          if (cached) {
+            setData(cached.data);
+          }
+        } else if (!silent) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat rekap sholat.');
+        }
+      } finally {
+        setLoading(false);
+        setIsSyncing(false);
+      }
+    },
+    [token, tanggal, kelasFilter, statusFilter, search, cacheKey, readCachedSnapshot, data]
+  );
+
+  // Hydrate offline snapshot quickly when changing date
+  useEffect(() => {
+    const cached = readCachedSnapshot();
+    if (cached && (!data || data.tanggal !== tanggal)) {
+      setData(cached.data);
+    } else if (!cached && data && data.tanggal !== tanggal && !navigator.onLine) {
+      setData(null);
+    }
+  }, [tanggal, readCachedSnapshot, data]);
+
+  // Load month summary when viewed month changes or comes online
+  useEffect(() => {
+    void loadMonthSummary();
+  }, [viewYear, viewMonth, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Load & auto-sync selected date logs
+  useEffect(() => {
+    if (!isOnline) {
+      setLoading(false);
+      setIsSyncing(false);
+      return;
+    }
+
+    void loadLogs(false);
+
+    const handleFocusOrVisible = () => {
+      if (navigator.onLine && document.visibilityState === 'visible') {
+        void loadLogs(true);
+        void loadMonthSummary();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') {
+        void loadLogs(true);
+      }
+    }, 15_000);
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [isOnline, tanggal, kelasFilter, statusFilter, search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handlePrevMonth = () => {
+    const prev = shiftMonth(viewYear, viewMonth, -1);
+    setViewYear(prev.year);
+    setViewMonth(prev.month);
+  };
+
+  const handleNextMonth = () => {
+    const next = shiftMonth(viewYear, viewMonth, 1);
+    setViewYear(next.year);
+    setViewMonth(next.month);
+  };
+
+  const handleJumpToday = () => {
+    const todayStr = data?.tanggal_wib_hari_ini || monthData?.tanggal_wib_hari_ini || initialTanggalWib;
+    const ym = parseYearMonth(todayStr);
+    setViewYear(ym.year);
+    setViewMonth(ym.month);
+    setTanggal(todayStr);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!swipeStartRef.current || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - swipeStartRef.current.x;
+    const dy = e.changedTouches[0].clientY - swipeStartRef.current.y;
+    swipeStartRef.current = null;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (dx < 0) {
+        handleNextMonth();
+      } else {
+        handlePrevMonth();
+      }
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return; // Handled cleanly by touch events
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch' || !swipeStartRef.current) return;
+    const dx = e.clientX - swipeStartRef.current.x;
+    const dy = e.clientY - swipeStartRef.current.y;
+    swipeStartRef.current = null;
+    if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (dx < 0) {
+        handleNextMonth();
+      } else {
+        handlePrevMonth();
+      }
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (!data) return;
+    downloadCsvFile(
+      `rekap-sholat-${data.tanggal}.csv`,
+      [
+        'Tanggal',
+        'Nama Santri',
+        'Kelas / Kamar',
+        'Subuh',
+        'Dzuhur',
+        'Ashar',
+        'Maghrib',
+        'Isya',
+        'Submit Pertama WIB',
+        'Edit Count',
+        'Catatan Anomali',
+      ],
+      data.items.map((row) => {
+        const l = row.log;
+        return [
+          data.tanggal,
+          row.nama_lengkap,
+          row.kelas_kamar,
+          l?.sholat_data.subuh?.status || 'Belum Lapor',
+          l?.sholat_data.dzuhur?.status || 'Belum Lapor',
+          l?.sholat_data.ashar?.status || 'Belum Lapor',
+          l?.sholat_data.maghrib?.status || 'Belum Lapor',
+          l?.sholat_data.isya?.status || 'Belum Lapor',
+          l ? formatWibTime(l.submitted_at) : '-',
+          l?.edit_count ?? 0,
+          l?.anomaly_flags.join('; ') || (l ? 'Normal' : 'Belum Lapor'),
+        ];
+      })
+    );
+  };
+
+  const daySummaryMap = useMemo(() => {
+    const map = new Map<string, MonthCalendarDaySummary>();
+    for (const d of monthData?.days || []) {
+      map.set(d.tanggal, d);
+    }
+    return map;
+  }, [monthData]);
+
+  const calendarCells = useMemo(
+    () => buildCalendarCells(viewYear, viewMonth),
+    [viewYear, viewMonth]
+  );
+
+  const todayWib = data?.tanggal_wib_hari_ini || monthData?.tanggal_wib_hari_ini || initialTanggalWib;
+  const summary = data?.summary || {
+    totalSantriAktif: 0,
+    sudahLaporCount: 0,
+    terlambatCount: 0,
+    anomaliCount: 0,
+  };
+  const belumLaporCount = Math.max(0, summary.totalSantriAktif - summary.sudahLaporCount);
+
+  const renderBottomReportPanel = (fullScreen: boolean) => (
+    <section
+      aria-label="Laporan Sholat Harian"
+      className={
+        fullScreen
+          ? 'fixed inset-0 z-40 flex flex-col bg-slate-50'
+          : 'flex flex-col rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs'
+      }
+    >
+      {/* Bottom Panel Header */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-4 py-3 sm:px-5 ${
+          fullScreen ? 'shrink-0 shadow-xs' : ''
+        }`}
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <CalendarIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+              {formatWibDate(tanggal)}
+            </h2>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            <span className="font-semibold text-emerald-700">{summary.sudahLaporCount} Sudah Lapor</span>
+            {' · '}
+            <span className="font-semibold text-slate-700">{belumLaporCount} Belum Lapor</span>
+            {' · '}
+            <span className="text-amber-700">{summary.terlambatCount} Terlambat</span>
+            {summary.anomaliCount > 0 && (
+              <>
+                {' · '}
+                <span className="font-semibold text-red-700">{summary.anomaliCount} Perlu Dicek</span>
+              </>
+            )}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              void loadLogs(false);
+              void loadMonthSummary();
+            }}
+            disabled={!isOnline || loading}
+            aria-label="Segarkan laporan"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || isSyncing ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!data || data.items.length === 0}
+            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-600" />
+            <span className="hidden sm:inline">CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsExpanded((prev) => !prev)}
+            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
+          >
+            {fullScreen ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>Tutup Layar Penuh</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span>Layar Penuh</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Filters Toolbar */}
+      <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 sm:px-5 shrink-0">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama santri..."
+              className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white pl-8 pr-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter status laporan"
+            className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+          >
+            <option value="semua">Semua Status ({summary.totalSantriAktif})</option>
+            <option value="sudah_lapor">Sudah Lapor ({summary.sudahLaporCount})</option>
+            <option value="belum_lapor">Belum Lapor ({belumLaporCount})</option>
+            <option value="terlambat">Terlambat Lapor ({summary.terlambatCount})</option>
+            <option value="anomali">Perlu Dicek ({summary.anomaliCount})</option>
+            <option value="diedit">Pernah Diedit</option>
+          </select>
+
+          <select
+            value={kelasFilter}
+            onChange={(e) => setKelasFilter(e.target.value)}
+            aria-label="Filter kelas atau kamar"
+            className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+          >
+            <option value="">Semua Kelas / Kamar</option>
+            {(data?.kelasOptions || []).map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700 shrink-0">
+          {error}
+        </div>
+      )}
+
+      {/* Report List / Table */}
+      <div
+        className={`flex-1 overflow-y-auto bg-white ${
+          fullScreen ? '' : 'max-h-[420px] sm:max-h-[480px]'
+        }`}
+      >
+        {loading ? (
+          <div className="px-4 py-12 text-center text-xs text-slate-500">
+            <Loader2 className="h-5 w-5 animate-spin text-emerald-600 mx-auto mb-2" />
+            Memuat laporan tanggal {tanggal}...
+          </div>
+        ) : !data || data.items.length === 0 ? (
+          <div className="px-4 py-12 text-center text-xs text-slate-500">
+            {summary.totalSantriAktif === 0 ? (
+              <>
+                Belum ada santri aktif terdaftar.{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsExpanded(false);
+                    onOpenSantriManagement();
+                  }}
+                  className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800"
+                >
+                  Buka Kelola Santri
+                </button>{' '}
+                untuk menambahkan santri.
+              </>
+            ) : (
+              'Tidak ada santri yang sesuai dengan filter pada tanggal ini.'
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Mobile Compact Card List */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {data.items.map((row) => {
+                const log = row.log;
+                const entries = log ? Object.values(log.sholat_data || {}) : [];
+                const sholatCount = entries.length;
+                const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
+                const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
+                const hasAnomaly = Boolean(log?.anomaly_flags.some((f) => f.startsWith('Perlu Dicek')));
+                const hasLate = Boolean(log?.anomaly_flags.some((f) => f.startsWith('Terlambat Lapor')));
+                const wasEdited = (log?.edit_count || 0) > 0;
+
+                return (
+                  <div
+                    key={row.santri_id}
+                    onClick={() => log && onOpenDetail(log)}
+                    className={`px-4 py-3.5 transition-colors ${
+                      log ? 'cursor-pointer active:bg-slate-50' : 'bg-slate-50/40'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 truncate">
+                          {row.nama_lengkap}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">{row.kelas_kamar}</div>
+                      </div>
+
+                      {log ? (
+                        <div className="text-right shrink-0">
+                          <span className="font-mono text-xs font-bold text-emerald-700 tabular-nums">
+                            {sholatCount}/5 Sholat
+                          </span>
+                          <div className="font-mono text-[10px] text-slate-500 tabular-nums">
+                            {formatWibTime(log.submitted_at)}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                          Belum Lapor
+                        </span>
+                      )}
+                    </div>
+
+                    {log && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-mono text-slate-600 tabular-nums">
+                          {jamaahCount} Jamaah · {munfaridCount} Munfarid
+                        </span>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!hasAnomaly && !hasLate && !wasEdited && (
+                            <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Tepat Waktu
+                            </span>
+                          )}
+                          {hasLate && (
+                            <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                              <Clock className="h-3 w-3" />
+                              Terlambat
+                            </span>
+                          )}
+                          {wasEdited && (
+                            <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                              <FileEdit className="h-3 w-3" />
+                              Edit {log.edit_count}x
+                            </span>
+                          )}
+                          {hasAnomaly && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                              <AlertTriangle className="h-3 w-3" />
+                              Perlu Dicek
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Mini 5-prayer status grid */}
+                    <div className="mt-2.5 grid grid-cols-5 gap-1">
+                      {SHOLAT_LIST.map((slot) => {
+                        const sEntry = log?.sholat_data[slot.key];
+                        return (
+                          <div
+                            key={slot.key}
+                            className={`rounded-lg px-1.5 py-1 text-center text-[10px] ${
+                              !sEntry
+                                ? 'bg-slate-100 text-slate-400'
+                                : sEntry.status === 'Jamaah'
+                                  ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                  : 'bg-slate-200/80 text-slate-800 font-semibold'
+                            }`}
+                          >
+                            <div className="truncate">{slot.label}</div>
+                            <div className="truncate text-[9px]">
+                              {sEntry ? (sEntry.status === 'Jamaah' ? 'Jamaah' : 'Munfarid') : '-'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Santri &amp; Kamar</th>
+                    <th className="px-4 py-3 font-semibold">Rincian 5 Waktu</th>
+                    <th className="px-4 py-3 font-semibold">Ringkasan</th>
+                    <th className="px-4 py-3 font-semibold">Status &amp; Peringatan</th>
+                    <th className="px-4 py-3 font-semibold text-right">Detail</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.items.map((row) => {
+                    const log = row.log;
+                    const entries = log ? Object.values(log.sholat_data || {}) : [];
+                    const sholatCount = entries.length;
+                    const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
+                    const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
+                    const hasAnomaly = Boolean(log?.anomaly_flags.some((f) => f.startsWith('Perlu Dicek')));
+                    const hasLate = Boolean(log?.anomaly_flags.some((f) => f.startsWith('Terlambat Lapor')));
+                    const wasEdited = (log?.edit_count || 0) > 0;
+
+                    return (
+                      <tr
+                        key={row.santri_id}
+                        onClick={() => log && onOpenDetail(log)}
+                        className={`transition-colors ${log ? 'cursor-pointer hover:bg-slate-50' : 'bg-slate-50/40'}`}
+                      >
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">{row.nama_lengkap}</div>
+                          <div className="text-[11px] text-slate-500">{row.kelas_kamar}</div>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            {SHOLAT_LIST.map((slot) => {
+                              const sEntry = log?.sholat_data[slot.key];
+                              return (
+                                <span
+                                  key={slot.key}
+                                  title={`${slot.label}: ${sEntry ? sEntry.status : 'Belum Lapor'}`}
+                                  className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                                    !sEntry
+                                      ? 'bg-slate-100 text-slate-400'
+                                      : sEntry.status === 'Jamaah'
+                                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                        : 'bg-slate-100 text-slate-800 border border-slate-300'
+                                  }`}
+                                >
+                                  {slot.label.slice(0, 1)}: {sEntry ? sEntry.status.slice(0, 1) : '-'}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          {log ? (
+                            <div>
+                              <div className="font-mono font-semibold text-slate-900 tabular-nums">
+                                {sholatCount}/5 ({jamaahCount}J · {munfaridCount}M)
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+                                {formatWibTime(log.submitted_at)}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">Belum ada laporan</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          {!log ? (
+                            <span className="text-slate-400 font-medium">Belum Lapor</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-2 text-[11px]">
+                              {!hasAnomaly && !hasLate && !wasEdited && (
+                                <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Tepat Waktu
+                                </span>
+                              )}
+                              {hasLate && (
+                                <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                                  <Clock className="h-3.5 w-3.5" />
+                                  Terlambat Lapor
+                                </span>
+                              )}
+                              {wasEdited && (
+                                <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                                  <FileEdit className="h-3.5 w-3.5" />
+                                  Diedit ({log.edit_count}x)
+                                </span>
+                              )}
+                              {hasAnomaly && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                                  <AlertTriangle className="h-3.5 w-3.5" />
+                                  Perlu Dicek
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3 text-right">
+                          {log && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenDetail(log);
+                              }}
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                              <Eye className="h-3.5 w-3.5 text-emerald-600" />
+                              Detail
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
+    </section>
+  );
+
+  return (
+    <div className="space-y-4">
+      {!isOnline && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <WifiOff className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+          <div>
+            <span className="font-semibold">Sedang Offline — </span>
+            Pembaruan laporan santri dijeda sementara dan akan diterima secara otomatis saat koneksi kembali online.
+          </div>
+        </div>
+      )}
+
+      {/* TOP PANEL: Phone-Style Swipeable Monthly Calendar */}
+      <section
+        aria-label="Kalender Bulanan Laporan"
+        className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePrevMonth}
+              aria-label="Bulan sebelumnya"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+
+            <div className="px-2 min-w-[138px] text-center">
+              <div className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+                {MONTH_NAMES_ID[viewMonth - 1]} {viewYear}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                Geser kiri / kanan untuk ganti bulan
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNextMonth}
+              aria-label="Bulan berikutnya"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleJumpToday}
+              className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Hari Ini
+            </button>
+            <button
+              type="button"
+              onClick={onOpenTimeSettings}
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Atur Jam Laporan</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Swipeable Calendar Grid */}
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          className="p-3 sm:p-4 select-none touch-pan-y"
+        >
+          <div className="grid grid-cols-7 gap-1 mb-1.5">
+            {WEEKDAY_LABELS.map((wd, idx) => (
+              <div
+                key={wd}
+                className={`text-center text-[11px] font-semibold py-1 ${
+                  idx === 0 ? 'text-red-500' : 'text-slate-500'
+                }`}
+              >
+                {wd}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {calendarCells.map((cellDate, idx) => {
+              if (!cellDate) {
+                return <div key={`empty-${idx}`} className="min-h-[46px] sm:min-h-[52px]" />;
+              }
+
+              const dayNum = Number(cellDate.slice(8, 10));
+              const isSelected = cellDate === tanggal;
+              const isToday = cellDate === todayWib;
+              const isSunday = idx % 7 === 0;
+              const dayInfo = daySummaryMap.get(cellDate);
+              const hasReports = Boolean(dayInfo && dayInfo.sudahLaporCount > 0);
+              const hasAttention = Boolean(
+                dayInfo && (dayInfo.anomaliCount > 0 || dayInfo.terlambatCount > 0)
+              );
+
+              return (
+                <button
+                  key={cellDate}
+                  type="button"
+                  onClick={() => setTanggal(cellDate)}
+                  aria-label={`Pilih tanggal ${formatWibDate(cellDate)}`}
+                  aria-pressed={isSelected}
+                  className={`min-h-[46px] sm:min-h-[52px] flex flex-col items-center justify-center rounded-xl transition-all active:scale-95 ${
+                    isSelected
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : isToday
+                        ? 'border-2 border-emerald-500 bg-emerald-50/50 text-emerald-900 hover:bg-emerald-50'
+                        : 'hover:bg-slate-100 text-slate-800'
+                  }`}
+                >
+                  <span
+                    className={`font-mono text-xs sm:text-sm font-semibold tabular-nums leading-none ${
+                      !isSelected && isSunday && !isToday ? 'text-red-600' : ''
+                    }`}
+                  >
+                    {dayNum}
+                  </span>
+
+                  <div className="mt-1 flex items-center gap-0.5 h-2.5">
+                    {hasReports ? (
+                      <>
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            isSelected
+                              ? 'bg-white'
+                              : hasAttention
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-500'
+                          }`}
+                        />
+                        <span
+                          className={`hidden sm:inline font-mono text-[9px] leading-none tabular-nums ${
+                            isSelected ? 'text-emerald-100' : 'text-slate-500'
+                          }`}
+                        >
+                          {dayInfo?.sudahLaporCount}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400 px-1">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Ada laporan
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-amber-500" /> Ada catatan terlambat/cek
+              </span>
+            </div>
+            {monthLoading && (
+              <span className="inline-flex items-center gap-1 text-slate-400">
+                <Loader2 className="h-3 w-3 animate-spin" /> Memuat bulan...
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* BOTTOM PANEL: Selected Date Report (Split view or Full-Screen Modal) */}
+      {!isExpanded && renderBottomReportPanel(false)}
+      {isExpanded && renderBottomReportPanel(true)}
+    </div>
+  );
+};

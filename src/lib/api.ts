@@ -1,0 +1,367 @@
+import type {
+  AuditHistoryItem,
+  AuthResponse,
+  AuthSessionUser,
+  DailyLogRow,
+  MonthCalendarDaySummary,
+  RegisterAdminResponse,
+  SantriAccountRow,
+  ServerClockInfo,
+  SholatKey,
+  SholatStatus,
+  SholatWindowsMap,
+  UstadzahDailyLogView,
+} from '../types/ibadah';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function apiRequest<T>(
+  url: string,
+  options: RequestInit = {},
+  token?: string | null
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'MutabaahApp',
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(data.error || `Permintaan gagal (${res.status})`, res.status);
+  }
+  return data as T;
+}
+
+export async function fetchServerStatus(): Promise<ServerClockInfo> {
+  return apiRequest<ServerClockInfo>('/api/system/status');
+}
+
+export async function fetchCurrentSession(
+  token?: string | null
+): Promise<{ user: AuthSessionUser; mode: 'demo' | 'supabase' }> {
+  return apiRequest<{ user: AuthSessionUser; mode: 'demo' | 'supabase' }>(
+    '/api/auth/me',
+    {},
+    token
+  );
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // Ignore logout errors if offline
+  }
+}
+
+export async function loginSantri(namaLengkap: string, pin: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/santri/login', {
+    method: 'POST',
+    body: JSON.stringify({ nama_lengkap: namaLengkap, pin }),
+  });
+}
+
+export async function loginUstadzah(email: string, password: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/ustadzah/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function registerUstadzah(payload: {
+  nama: string;
+  email: string;
+  password: string;
+  regCode: string;
+}): Promise<RegisterAdminResponse> {
+  return apiRequest<RegisterAdminResponse>('/api/auth/ustadzah/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function setupInitialRegCode(regCode: string): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>('/api/auth/ustadzah/setup-reg-code', {
+    method: 'POST',
+    body: JSON.stringify({ regCode }),
+  });
+}
+
+export async function fetchSantriToday(token?: string | null): Promise<{
+  tanggal_wib: string;
+  jam_wib: string;
+  wib_minutes?: number;
+  server_now_iso: string;
+  sholat_windows?: SholatWindowsMap;
+  log: DailyLogRow | null;
+}> {
+  return apiRequest('/api/santri/today', {}, token);
+}
+
+export async function fetchSantriHistory(
+  token?: string | null
+): Promise<{ items: DailyLogRow[] }> {
+  return apiRequest('/api/santri/history?limit=14', {}, token);
+}
+
+export async function saveSantriDailyLog(
+  token: string | null | undefined,
+  payload: {
+    sholat_statuses: Partial<Record<SholatKey, SholatStatus>>;
+  }
+): Promise<{ log: DailyLogRow; server_now_iso: string; sholat_windows?: SholatWindowsMap }> {
+  return apiRequest(
+    '/api/santri/daily-log',
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export interface UstadzahLogsResponse {
+  tanggal: string;
+  tanggal_wib_hari_ini: string;
+  summary: {
+    totalSantriAktif: number;
+    sudahLaporCount: number;
+    terlambatCount: number;
+    anomaliCount: number;
+  };
+  kelasOptions: string[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  items: {
+    santri_id: string;
+    nama_lengkap: string;
+    kelas: string;
+    kamar: string;
+    kelas_kamar: string;
+    log: UstadzahDailyLogView | null;
+  }[];
+}
+
+export interface UstadzahMonthSummaryResponse {
+  year: number;
+  month: number;
+  tanggal_wib_hari_ini: string;
+  totalSantriAktif: number;
+  days: MonthCalendarDaySummary[];
+}
+
+export async function fetchUstadzahMonthSummary(
+  token: string | null | undefined,
+  year: number,
+  month: number
+): Promise<UstadzahMonthSummaryResponse> {
+  const qs = new URLSearchParams({
+    year: String(year),
+    month: String(month),
+  });
+  return apiRequest<UstadzahMonthSummaryResponse>(
+    `/api/ustadzah/logs/month?${qs.toString()}`,
+    {},
+    token
+  );
+}
+
+export async function fetchAdminSholatWindows(
+  token?: string | null
+): Promise<{ sholat_windows: SholatWindowsMap }> {
+  return apiRequest<{ sholat_windows: SholatWindowsMap }>(
+    '/api/ustadzah/sholat-windows',
+    {},
+    token
+  );
+}
+
+export async function saveAdminSholatWindows(
+  token: string | null | undefined,
+  sholatWindows: SholatWindowsMap
+): Promise<{ sholat_windows: SholatWindowsMap }> {
+  return apiRequest<{ sholat_windows: SholatWindowsMap }>(
+    '/api/ustadzah/sholat-windows',
+    {
+      method: 'PUT',
+      body: JSON.stringify({ sholat_windows: sholatWindows }),
+    },
+    token
+  );
+}
+
+export async function fetchUstadzahLogs(
+  token: string | null | undefined,
+  params: {
+    tanggal?: string;
+    kelas?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }
+): Promise<UstadzahLogsResponse> {
+  const qs = new URLSearchParams();
+  if (params.tanggal) qs.set('tanggal', params.tanggal);
+  if (params.kelas) qs.set('kelas', params.kelas);
+  if (params.status) qs.set('status', params.status);
+  if (params.search) qs.set('search', params.search);
+  qs.set('page', String(params.page || 1));
+  qs.set('pageSize', String(params.pageSize || 200));
+  return apiRequest<UstadzahLogsResponse>(`/api/ustadzah/logs?${qs.toString()}`, {}, token);
+}
+
+export async function fetchLogAuditHistory(
+  token: string | null | undefined,
+  logId: string
+): Promise<{ items: AuditHistoryItem[] }> {
+  return apiRequest<{ items: AuditHistoryItem[] }>(
+    `/api/ustadzah/logs/${encodeURIComponent(logId)}/audit`,
+    {},
+    token
+  );
+}
+
+export async function fetchUstadzahSantriList(
+  token?: string | null
+): Promise<{ items: SantriAccountRow[] }> {
+  return apiRequest<{ items: SantriAccountRow[] }>('/api/ustadzah/santri', {}, token);
+}
+
+export interface CreatedCredential {
+  id: string;
+  nama_lengkap: string;
+  kelas: string;
+  kamar: string;
+  pin_awal: string;
+}
+
+export async function createSingleSantri(
+  token: string | null | undefined,
+  payload: { nama_lengkap: string; kelas: string; kamar: string; pin: string }
+): Promise<{ santri: SantriAccountRow; credential: CreatedCredential }> {
+  return apiRequest(
+    '/api/ustadzah/santri',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export async function fetchSantriCredential(
+  token: string | null | undefined,
+  santriId: string
+): Promise<{ credential: CreatedCredential }> {
+  return apiRequest<{ credential: CreatedCredential }>(
+    `/api/ustadzah/santri/${encodeURIComponent(santriId)}/credential`,
+    {},
+    token
+  );
+}
+
+export async function toggleSantriActive(
+  token: string | null | undefined,
+  santriId: string,
+  isActive: boolean
+): Promise<{ ok: boolean; is_active: boolean }> {
+  return apiRequest(
+    `/api/ustadzah/santri/${encodeURIComponent(santriId)}/toggle-active`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active: isActive }),
+    },
+    token
+  );
+}
+
+export async function deleteSantriAccount(
+  token: string | null | undefined,
+  santriId: string
+): Promise<{ ok: boolean; id: string }> {
+  return apiRequest(
+    `/api/ustadzah/santri/${encodeURIComponent(santriId)}`,
+    {
+      method: 'DELETE',
+    },
+    token
+  );
+}
+
+function escapeCsvCell(val: string | number | boolean | null | undefined): string {
+  const str = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function downloadCsvFile(
+  filename: string,
+  headers: string[],
+  rows: (string | number | boolean | null | undefined)[][]
+) {
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((r) => r.map(escapeCsvCell).join(',')),
+  ];
+  const csvContent = '\uFEFF' + lines.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function formatWibTime(isoString?: string | null): string {
+  if (!isoString) return '-';
+  try {
+    return (
+      new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date(isoString)) + ' WIB'
+    );
+  } catch {
+    return '-';
+  }
+}
+
+export function formatWibDate(dateStr: string): string {
+  try {
+    const d = new Date(`${dateStr}T00:00:00+07:00`);
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(d);
+  } catch {
+    return dateStr;
+  }
+}
