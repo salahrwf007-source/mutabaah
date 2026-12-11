@@ -1,0 +1,131 @@
+{
+  "id": "qasidah_habsyi_mana_farah",
+  "title_ar": "مَعْنَا فَرَحْ بِالنَّبِي عَسَى عَلَيْنَا يَدُومْ",
+  "title_latin": "Ma'na Farah bin-Nabi 'Asa 'Alaina Yadum",
+  "author_ar": "لِلْحَبِيبِ عَلِيِّ بْنِ مُحَمَّدِ الحَبَشِي (ت ١٣٣٣هـ)",
+  "author_latin": "Al-Habib Ali bin Muhammad Al-Habsyi (w. 1333 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "is_reff": true,
+          "shatr_1": "يارب صل على المختار مسك الختوم",
+          "shatr_2": "",
+          "translation": "Wahai Tuhanku, limpahkanlah shalawat atas Nabi pilihan sang kasturi penutup para nabi."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 2,
+          "shatr_1": "مَعْنَا فَرَحْ بِالنَّبِي عَسَى عَلَيْنَا يَدُومْ",
+          "shatr_2": "يَا مَرْحَبًا شَهْرْ رَحْمَاتُهْ عَلَيْنَا عُمُومْ",
+          "translation": "Kami bergembira dengan kelahiran Nabi, semoga kegembiraan ini abadi menyertai kami; selamat datang wahai bulan yang rahmat-Nya merata melimpahi kita."
+        },
+        {
+          "id": 3,
+          "shatr_1": "شَهْرِ الْعَطَايَا الْجَزِيلَهْ وَالْمِنَنْ وَالْعُلُومْ",
+          "shatr_2": "مِنْ سِرِّ مَنْ لَيْسَ يُحْصَى مَا حَوَتْهُ الرُّقُومْ",
+          "translation": "Bulan pemberian yang berlimpah, berbagai anugerah, dan ilmu hikmah, bersumber dari rahasia sosok mulia yang keutamaannya tak terhitung dalam catatan mana pun."
+        },
+        {
+          "id": 4,
+          "shatr_1": "يَا مَرْحَبًا بِالشُّمُوسِ الشَّارِقَهْ وَالنُّجُومْ",
+          "shatr_2": "يَا أَهْلِ التِّجَارَاتْ مَنْ عِنْدُهْ بِضَاعَهْ يْسُومْ",
+          "translation": "Selamat datang wahai mentari-mentari yang bersinar dan bintang-bintang petunjuk; wahai para perniaga akhirat, siapa pun yang membawa amal hendaklah segera berniaga."
+        },
+        {
+          "id": 5,
+          "shatr_1": "ذَا مُوسِمِ الْخَيْرِ كُلُّ حَوْلْ سُوقُهْ يْحُومْ",
+          "shatr_2": "شِدُّوا إِلَيْهِ ارْحَلُوا جِدُّوا إِلَيْهِ الْعُزُومْ",
+          "translation": "Inilah musim kebaikan yang pasar keuntungannya selalu dirindukan sepanjang tahun; kencangkan langkah menuju kepadanya dan bulatkan tekad kalian."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 6,
+          "shatr_1": "خُذُوا خُذُوا قِسْمَكُمْ لِي قِدْ خَرَجْنِ الْقُسُومْ",
+          "shatr_2": "ذَا بَحْرْ يَا بَخْتْ مَنْ هُوَ فِيهِ أَمْسَى يَعُومْ",
+          "translation": "Ambillah bagian karunia kalian tatkala pembagian rahmat sedang dibagikan; inilah samudra anugerah, betapa beruntungnya orang yang menyelam di dalamnya."
+        },
+        {
+          "id": 7,
+          "shatr_1": "الْحَمْدُ لِلَّهِ كُلٌّ قَدْ بَلَغْ مَا يَرُومْ",
+          "shatr_2": "وَوَاجَهَتْنَا الْعَطَايَا وَانْجَلَيْنِ الْهُمُومْ",
+          "translation": "Segala puji bagi Allah, setiap orang telah mencapai apa yang diinginkannya; anugerah telah menyambut kita dan segala kegundahan telah sirna."
+        },
+        {
+          "id": 8,
+          "shatr_1": "جُمُوعْ لِلْخَيْرِ فِيهَا كُلُّ دَاعِي يَقُومْ",
+          "shatr_2": "يُذَاكِرِ النَّاسِ بِالتَّقْوَى وَيَشْفِي الْكُلُومْ",
+          "translation": "Perkumpulan kebaikan yang di dalamnya setiap penyeru kebenaran bangkit mengingatkan manusia pada ketakwaan dan menyembuhkan luka-luka hati."
+        },
+        {
+          "id": 9,
+          "shatr_1": "جُمُوعْ فِيهَا الصَّفَا مَا قَارَبَتْهَا الْغُمُومْ",
+          "shatr_2": "فِيهَا انْشَرَحْنَ الْخَوَاطِرْ وَاتَّسَعْنَ الْفُهُومْ",
+          "translation": "Majelis yang dipenuhi kejernihan batin tanpa didekati kesedihan; di dalamnya hati menjadi lapang dan pemahaman pun bertambah luas."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 10,
+          "shatr_1": "سِرِّ النُّبُوَّةْ ظَهَرْ أَحْيَا جَمِيعَ الرُّسُومْ",
+          "shatr_2": "يَا إِخْوَةَ الصِّدْقْ كُلٌّ لُهْ بِحَقِّهْ يَقُومْ",
+          "translation": "Rahasia kenabian telah memancar menghidupkan kembali seluruh jejak kebaikan; wahai saudara-saudara yang tulus, hendaklah masing-masing menunaikan hak kecintaan kepada beliau."
+        },
+        {
+          "id": 11,
+          "shatr_1": "قُومُوا بِحَقِّهْ وَخَلُّوا كُلَّ لَائِمْ يَلُومْ",
+          "shatr_2": "قُومُوا بِتَعْظِيمِ خَيْرِ الْخَلْقِ مِسْكِ الْخُتُومْ",
+          "translation": "Tunaikanlah hak beliau dan biarkanlah para pencela terus mencela; bangkitlah mengagungkan sebaik-baik makhluk sang kasturi penutup para nabi."
+        },
+        {
+          "id": 12,
+          "shatr_1": "ذَا عَبْدْ حُبُّهُ عَلَى أَهْلِ الْكَوْنْ وَاجِبْ لُزُومْ",
+          "shatr_2": "لُهْ صِيتْ فِي الْعَرْشْ بَلْ صِيتُهْ بَلَغْ لِلتُّخُومْ",
+          "translation": "Beliaulah hamba Allah yang mencintainya merupakan kewajiban atas seluruh penghuni alam; kemuliaannya masyhur di Arsy bahkan menjangkau seluruh penjuru semesta."
+        },
+        {
+          "id": 13,
+          "shatr_1": "يَا سَيِّدَ الرُّسْلِ نَظْرَهْ لِلْفَقِيرِ الْغَشُومْ",
+          "shatr_2": "نَظْرَهْ بِعَيْنِ الْعِنَايَهْ لِلْعَدِيمِ الظُّلُومْ",
+          "translation": "Wahai penghulu para rasul, pandanglah hamba yang fakir lagi banyak kekurangan ini; pandanglah dengan perhatian kasih sayang untuk hamba yang tak berdaya lagi aniaya terhadap dirinya."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "baits": [
+        {
+          "id": 14,
+          "shatr_1": "نَبْغَى شَفَاعَهْ كَبِيرَهْ مِنْكْ سَاعَهْ تَقُومْ",
+          "shatr_2": "لَنَا وَمَنْ قَدْ حَضَرْ مَعْنَا طَوَافِ الْقُدُومْ",
+          "translation": "Kami mendambakan syafaat agung darimu di saat engkau berdiri memberi syafaat, bagi kami dan siapa saja yang hadir bersama kami di majelis mulia ini."
+        },
+        {
+          "id": 15,
+          "shatr_1": "تَجْرِي لَنَا مِنْ عَطَايَاكَ الْجَزِيلَهْ عُتُومْ",
+          "shatr_2": "وَالْجَمْعُ مَقْبُولْ وَالْقَاصِدْ بَلَغْ مَا يَرُومْ",
+          "translation": "Mengalirlah bagi kami limpahan pemberianmu yang melimpah; seluruh jamaah diterima amalnya dan setiap yang bermaksud meraih apa yang dicita-citakannya."
+        },
+        {
+          "id": 16,
+          "shatr_1": "عَلَيْكْ صَلَّى إِلَهِي مَا طَلِعْنَ النُّجُومْ",
+          "shatr_2": "وَالْآلِ وَالصَّحْبِ وَالْحَائِمْ عَلَى مَا يَحُومْ",
+          "translation": "Semoga Tuhanku mencurahkan shalawat kepadamu selama bintang-bintang masih terbit, juga kepada keluarga, sahabat, serta setiap perindu yang berkeliling dalam cintamu."
+        }
+      ]
+    }
+  ]
+}

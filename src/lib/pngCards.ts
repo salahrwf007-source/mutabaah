@@ -163,7 +163,7 @@ export function downloadDailyLogCardPng(
   const shownAudits = auditItems.slice(0, 4);
   const hasAlerts = log.anomaly_flags.length > 0;
   const width = 820;
-  const baseHeight = 560;
+  const baseHeight = 668;
   const alertHeight = hasAlerts ? 66 : 0;
   const auditHeight = shownAudits.length > 0 ? 74 + shownAudits.length * 28 : 54;
   const height = baseHeight + alertHeight + auditHeight;
@@ -202,7 +202,7 @@ export function downloadDailyLogCardPng(
 
   ctx.fillStyle = '#D1FAE5';
   ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAPORAN SHOLAT 5 WAKTU SANTRI', pad + 32, pad + 34);
+  ctx.fillText('LAPORAN SHOLAT HARIAN SANTRI', pad + 32, pad + 34);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 24px system-ui, -apple-system, sans-serif';
@@ -244,11 +244,11 @@ export function downloadDailyLogCardPng(
 
   ctx.fillStyle = '#0F172A';
   ctx.font = '700 15px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Rincian Sholat 5 Waktu (WIB)', pad + 32, y);
+  ctx.fillText('Rincian Sholat Harian (WIB)', pad + 32, y);
 
   ctx.fillStyle = '#64748B';
   ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const sumTxt = `${entries.length}/5 Waktu · ${jamaahCount} Jamaah · ${munfaridCount} Munfarid`;
+  const sumTxt = `${entries.length}/${SHOLAT_LIST.length} Waktu · ${jamaahCount} Jamaah · ${munfaridCount} Munfarid`;
   const sumW = ctx.measureText(sumTxt).width;
   ctx.fillText(sumTxt, pad + cardW - 32 - sumW, y);
 

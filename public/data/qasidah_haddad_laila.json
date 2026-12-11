@@ -1,0 +1,125 @@
+{
+  "id": "qasidah_haddad_laila",
+  "title_ar": "أَنَا مَشْغُولٌ بِلَيْلَى",
+  "title_latin": "Ana Masyghulun bi-Laila",
+  "author_ar": "لِلْإِمَامِ عَبْدِ اللهِ بْنِ عَلَوِيٍّ الْحَدَّادِ (ت ١١٣٢هـ)",
+  "author_latin": "Al-Imam Abdullah bin Alawi Al-Haddad (w. 1132 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "أَنَا مَشْغُولٌ بِلَيْلَى",
+          "shatr_2": "عَنْ جَمِيعِ الْكَوْنِ جُمْلَهْ",
+          "translation": "Aku telah tersibukkan oleh cinta Ilahi (Laila) hingga berpaling dari seluruh alam semesta secara keseluruhan."
+        },
+        {
+          "id": 2,
+          "shatr_1": "فَإِذَا مَا قِيلَ (مَنْ ذَا ؟)",
+          "shatr_2": "قُلْ (هُوَ الصَّبُّ الْمُوَلَّهْ)",
+          "translation": "Maka apabila ditanyakan 'Siapakah dia?', katakanlah: 'Dialah pencinta sejati yang sedang mabuk rindu.'"
+        },
+        {
+          "id": 3,
+          "shatr_1": "أَخَذَتْهُ الرَّاحُ حَتَّى",
+          "shatr_2": "لَمْ تُبَقِّ فِيهِ فَضْلَهْ",
+          "translation": "Minuman mahabbah telah menguasai dirinya hingga tiada tersisa sedikit pun keakuan pada dirinya."
+        },
+        {
+          "id": 4,
+          "shatr_1": "رَاحُ أُنْسٍ رَاحُ قُدْسٍ",
+          "shatr_2": "لَيْسَتِ الرَّاحُ الْمُضِلَّهْ",
+          "translation": "Ia adalah minuman keintiman ruhani dan kesucian, bukanlah khamar duniawi yang menyesatkan."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 5,
+          "shatr_1": "نَسَمَاتُ الْقُرْبِ هَبَّتْ",
+          "shatr_2": "مِنْ رُبُوعِ الْعَامِرِيَّهْ",
+          "translation": "Hembusan angin kedekatan berhembus lembut dari kawasan mulia sang kekasih."
+        },
+        {
+          "id": 6,
+          "shatr_1": "أَطْرَبَتْ رُوحِي وَسِرِّي",
+          "shatr_2": "حِينَ أَهْدَتْ لِي التَّحِيَّهْ",
+          "translation": "Ia menggetarkan ruh dan lubuk hatiku penuh suka cita ketika menyampaikan salam kerinduan kepadaku."
+        },
+        {
+          "id": 7,
+          "shatr_1": "وَسَرَتْ فِي الْكَوْنِ مِنْهَا",
+          "shatr_2": "نَفَحَاتٌ عَنْبَرِيَّهْ",
+          "translation": "Lalu menyebar ke seluruh penjuru alam semesta semerbak keharuman anbar darinya."
+        },
+        {
+          "id": 8,
+          "shatr_1": "فَارْوِ عَنِّي مِنْ حَدِيثِي",
+          "shatr_2": "إِنْ تَكُنْ يَا سَعْدُ أَهْلَهْ",
+          "translation": "Maka riwayatkanlah kisah cintaku ini wahai Sa'd, apabila engkau memang ahli dalam memahami rahasianya."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 9,
+          "shatr_1": "إِنَّهُ سِرٌّ شَرِيفٌ",
+          "shatr_2": "لَيْسَ لِلْأَغْيَارِ يُذْكَرْ",
+          "translation": "Sesungguhnya ini adalah rahasia yang mulia, tidak selayaknya diungkapkan kepada selain ahlinya."
+        },
+        {
+          "id": 10,
+          "shatr_1": "إِنَّهُ مَعْنًى لَطِيفٌ",
+          "shatr_2": "عَنْ جَمِيعِ الْكَوْنِ يُسْتَرْ",
+          "translation": "Ia adalah makna ruhani yang halus, yang senantiasa terjaga tertutup dari pandangan makhluk kebanyakan."
+        },
+        {
+          "id": 11,
+          "shatr_1": "غَيْرَ عَنْ عَبْدٍ تَقِيٍّ",
+          "shatr_2": "صُوفِيٍّ صَافٍ مُحَرَّرْ",
+          "translation": "Kecuali bagi seorang hamba yang bertakwa, seorang sufi yang bening hatinya dan merdeka dari hawa nafsu."
+        },
+        {
+          "id": 12,
+          "shatr_1": "ذِي شَرِيعَةْ وَحَقِيقَهْ",
+          "shatr_2": "جَمَعَ الْفَرْعَ وَأَصْلَهْ",
+          "translation": "Yang teguh memegang syariat dan hakikat, serta memadukan cabang-cabang ilmu dengan pokoknya."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 13,
+          "shatr_1": "أَيْنَ أَرْبَابُ الْمَثَانِي",
+          "shatr_2": "وَالْعُلُومِ اللَّدُنِيَّهْ",
+          "translation": "Di manakah para ahli Al-Qur'an dan para pemilik ilmu laduni karunia Ilahi?"
+        },
+        {
+          "id": 14,
+          "shatr_1": "أَيْنَ أَصْحَابُ الْمَعَانِي",
+          "shatr_2": "وَالنُّفُوسِ الْعُلْوِيَّهْ",
+          "translation": "Di manakah para ahli hikmah batin yang memiliki jiwa-jiwa luhur nan tinggi?"
+        },
+        {
+          "id": 15,
+          "shatr_1": "أَنَا أَدْعُو مَنْ دَعَانِي",
+          "shatr_2": "هَكَذَا حُكْمُ الْقَضِيَّهْ",
+          "translation": "Aku menyeru siapa saja yang menyambut seruanku; demikianlah ketetapan aturan dalam majelis cinta ini."
+        },
+        {
+          "id": 16,
+          "shatr_1": "فِي خُصُوصٍ لَا عُمُومٍ",
+          "shatr_2": "عِلَّةً مِنْ بَعْدِ نَهْلَهْ",
+          "translation": "Terbatas bagi kalangan khusus, bukan sembarang orang, bagaikan tegukan berulang setelah tegukan pertama yang memabukkan cinta."
+        }
+      ]
+    }
+  ]
+}

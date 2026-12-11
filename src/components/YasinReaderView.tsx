@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Loader2,
@@ -93,50 +94,6 @@ function computeLineHeight(fontSize: number): number {
   const ratio = Math.max(0, Math.min(1, (fontSize - 11) / 16));
   return Number((1.58 + ratio * 0.34).toFixed(3));
 }
-
-const AyahEndMedallion: React.FC<{
-  ayahNumber: number;
-  isHighlighted: boolean;
-}> = ({ ayahNumber, isHighlighted }) => {
-  const digits = toArabicIndic(ayahNumber);
-  const digitScale =
-    digits.length >= 3 ? 'text-[0.38em]' : digits.length === 2 ? 'text-[0.46em]' : 'text-[0.52em]';
-
-  return (
-    <span
-      aria-label={`Ayat ${ayahNumber}`}
-      className="relative inline-flex items-center justify-center align-middle mx-[0.2em] select-none"
-      style={{ width: '1.18em', height: '1.18em', verticalAlign: '-0.12em' }}
-    >
-      <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" aria-hidden="true">
-        <circle
-          cx="20"
-          cy="20"
-          r="17.5"
-          fill={isHighlighted ? 'rgba(217, 119, 6, 0.2)' : 'rgba(15, 118, 110, 0.08)'}
-          stroke="currentColor"
-          strokeOpacity="0.45"
-          strokeWidth="1.6"
-        />
-        <circle
-          cx="20"
-          cy="20"
-          r="13.5"
-          fill="none"
-          stroke="currentColor"
-          strokeOpacity="0.28"
-          strokeWidth="1"
-          strokeDasharray="2.2 2"
-        />
-      </svg>
-      <span
-        className={`relative z-10 font-uthmani leading-none font-normal text-slate-800 dark:text-amber-200 ${digitScale}`}
-      >
-        {digits}
-      </span>
-    </span>
-  );
-};
 
 interface YasinPageCanvasProps {
   page: number;
@@ -288,7 +245,7 @@ const YasinPageCanvas: React.FC<YasinPageCanvasProps> = ({
                 textAlign: 'justify',
                 textAlignLast: 'right',
               }}
-              className="font-uthmani text-slate-950 dark:text-[#EFE9DC] break-words"
+              className="font-uthmani font-normal text-slate-950 dark:text-[#EFE9DC] break-words"
             >
               {ayahs.map((ay, idx) => {
                 const isHighlighted = highlightedAyah === ay.ayah;
@@ -315,8 +272,13 @@ const YasinPageCanvas: React.FC<YasinPageCanvasProps> = ({
                           : 'hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.04]'
                       }`}
                     >
-                      {ay.text_uthmani}
-                      <AyahEndMedallion ayahNumber={ay.ayah} isHighlighted={isHighlighted} />
+                      {ay.text_uthmani}{' '}
+                      <span
+                        aria-label={`Ayat ${ay.ayah}`}
+                        className="font-uthmani font-normal"
+                      >
+                        {toArabicIndic(ay.ayah)}
+                      </span>
                     </span>
                     {idx < ayahs.length - 1 ? ' ' : ''}
                   </React.Fragment>
@@ -616,7 +578,7 @@ export const YasinReaderView: React.FC<YasinReaderViewProps> = ({
     ? `translate3d(${targetPercent}%, 0, 0)`
     : `translate3d(calc(${basePercent}% + ${dragOffsetPx}px), 0, 0)`;
 
-  return (
+  return createPortal(
     <div className={rootThemeClass}>
       <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-white dark:bg-[#11151A] text-slate-900 dark:text-[#ECE5D8]">
         {/* Thin Top Toolbar + 2px Separator */}
@@ -636,7 +598,7 @@ export const YasinReaderView: React.FC<YasinReaderViewProps> = ({
               dir="rtl"
               className="min-w-0 flex-1 text-center text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate px-1"
             >
-              Juz {activeJuz} · سُورَةُ يس
+              Juz {activeJuz} · <span className="font-uthmani font-normal text-base">سُورَةُ يس</span>
             </div>
 
             <div className="flex items-center shrink-0">
@@ -845,6 +807,7 @@ export const YasinReaderView: React.FC<YasinReaderViewProps> = ({
           </div>
         </main>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

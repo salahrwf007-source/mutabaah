@@ -1,0 +1,256 @@
+{
+  "id": "qasidah_thahir_ya_arhamar",
+  "title_ar": "يَا أَرْحَمَ الرَّاحِمِينْ",
+  "title_latin": "Ya Arhamar Rahimin",
+  "author_ar": "لِلْحَبِيبِ عَبْدِ اللهِ بْنِ حُسَيْنِ بْنِ طَاهِر (ت ١٢٧٢هـ)",
+  "author_latin": "Al-Habib Abdullah bin Husain bin Thahir (w. 1272 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "يا أَرْحَمَ الرَّاحِمِينْ",
+          "shatr_2": "يا أَرْحَمَ الرَّاحِمِينْ",
+          "translation": "Wahai Dzat Yang Maha Pengasih di antara para pengasih, wahai Dzat Yang Maha Pengasih di antara para pengasih."
+        },
+        {
+          "id": 2,
+          "shatr_1": "يا أَرْحَمَ الرَّاحِمِينْ",
+          "shatr_2": "فرج على المسلمين (مرتين)",
+          "repeat_count": 2,
+          "translation": "Wahai Dzat Yang Maha Pengasih di antara para pengasih, berilah kelapangan kepada kaum muslimin (2 kali)."
+        },
+        {
+          "id": 3,
+          "shatr_1": "ياربَّنَا يَاكريم",
+          "shatr_2": "ياربنا يارحيم",
+          "translation": "Wahai Tuhan kami Yang Maha Pemurah, wahai Tuhan kami Yang Maha Penyayang."
+        },
+        {
+          "id": 4,
+          "shatr_1": "أنتَ الجوادُ الحليم",
+          "shatr_2": "وأنتَ نعمَ المعين",
+          "translation": "Engkaulah Yang Maha Dermawan lagi Maha Penyantun, dan Engkaulah sebaik-baik Penolong."
+        },
+        {
+          "id": 5,
+          "shatr_1": "وليس نرجو سِواك",
+          "shatr_2": "فادْرِكْ إِلهي دَراك",
+          "translation": "Tiada yang kami harapkan selain Engkau, maka tolonglah kami wahai Tuhanku dengan pertolongan yang segera."
+        },
+        {
+          "id": 6,
+          "shatr_1": "قبلَ الفَنا والهلاك",
+          "shatr_2": "يَعُمُّ دُنيا ودين",
+          "translation": "Sebelum kehancuran dan kebinasaan melanda secara merata atas urusan dunia dan agama."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 7,
+          "shatr_1": "وما لنا ربَّنا",
+          "shatr_2": "سِواك ياحَسْبُنا",
+          "translation": "Tiada sandaran bagi kami wahai Tuhan kami selain Engkau, wahai Yang Maha Mencukupi kami."
+        },
+        {
+          "id": 8,
+          "shatr_1": "ياذا العُلا والغِنا",
+          "shatr_2": "وياقَوي يامَتين",
+          "translation": "Wahai Pemilik ketinggian dan kekayaan mutlak, wahai Yang Maha Kuat lagi Maha Kokoh."
+        },
+        {
+          "id": 9,
+          "shatr_1": "نسألكُ والي يُقيم",
+          "shatr_2": "العدلَ كَيْ نستقيم",
+          "translation": "Kami memohon kepada-Mu seorang pemimpin yang menegakkan keadilan agar kami dapat beristiqamah."
+        },
+        {
+          "id": 10,
+          "shatr_1": "على هُداك القويم",
+          "shatr_2": "ولانطيعُ اللعين",
+          "translation": "Di atas petunjuk-Mu yang lurus, dan agar kami tidak menaati setan yang terkutuk."
+        },
+        {
+          "id": 11,
+          "shatr_1": "ياربنا يامُجيب",
+          "shatr_2": "أنتَ السَّميعُ القريب",
+          "translation": "Wahai Tuhan kami Yang Maha Mengabulkan doa, Engkaulah Yang Maha Mendengar lagi Maha Dekat."
+        },
+        {
+          "id": 12,
+          "shatr_1": "ضاقَ الوسيعُ الرَّحيب",
+          "shatr_2": "فانظُرْ إلى المؤمنين",
+          "translation": "Bumi yang luas dan lapang telah terasa sempit, maka pandanglah kaum mukminin dengan pandangan rahmat-Mu."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 13,
+          "shatr_1": "نظرةَ تزيلُ العَنا",
+          "shatr_2": "عَنَّا وتدني المُنَا",
+          "translation": "Pandangan kasih yang melenyapkan penderitaan dari kami dan mendekatkan segala cita-cita mulia."
+        },
+        {
+          "id": 14,
+          "shatr_1": "مِنَّا وكُلَّ الهنا",
+          "shatr_2": "نُعطاهُ في كُلِّ حين",
+          "translation": "Serta segenap kebahagiaan dianugerahkan kepada kami di setiap waktu dan keadaan."
+        },
+        {
+          "id": 15,
+          "shatr_1": "سالكْ بِجاهِ الجُدود",
+          "shatr_2": "والي يُقيمُ الحُدود",
+          "translation": "Kami memohon kepada-Mu dengan kemuliaan para leluhur yang saleh, seorang pemimpin yang menegakkan batas-batas syariat."
+        },
+        {
+          "id": 16,
+          "shatr_1": "فينا ويكفي الحَسود",
+          "shatr_2": "ويَدفَعُ الظّالمين",
+          "translation": "Di tengah-tengah kami, yang membentengi kami dari pendengki dan menolak kejahatan orang-orang yang zalim."
+        },
+        {
+          "id": 17,
+          "shatr_1": "يُزيلُ للمُنكَرَات",
+          "shatr_2": "يُقيمُ للصَّلَوات",
+          "translation": "Yang memberantas segala kemungkaran dan menegakkan pelaksanaan shalat."
+        },
+        {
+          "id": 18,
+          "shatr_1": "يأمُرُ بالصّالحات",
+          "shatr_2": "مُحِبٌّ للصّالحين",
+          "translation": "Yang memerintahkan kebajikan dan mencintai orang-orang yang saleh."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 19,
+          "shatr_1": "يُزيحُ كُلَّ الحَرام",
+          "shatr_2": "يَقْهَرُ كُلَّ الطُّغَام",
+          "translation": "Yang menyingkirkan segala yang haram dan menundukkan seluruh penguasa yang melampaui batas."
+        },
+        {
+          "id": 20,
+          "shatr_1": "يَعدِلُ بينَ الأنام",
+          "shatr_2": "ويؤمِن الخائفين",
+          "translation": "Yang berlaku adil di antara umat manusia dan memberi rasa aman kepada orang-orang yang ketakutan."
+        },
+        {
+          "id": 21,
+          "shatr_1": "ربِّ اسْقِنا غَيْثَ عام",
+          "shatr_2": "نافِع مُبارَك دَوام",
+          "translation": "Wahai Tuhanku, turunkanlah kepada kami hujan rahmat yang menyeluruh, bermanfaat, penuh berkah, dan berkesinambungan."
+        },
+        {
+          "id": 22,
+          "shatr_1": "يَدُومُ في كُلِّ عام",
+          "shatr_2": "على مَمَرِّ السّنين",
+          "translation": "Yang terus lestari di setiap tahun sepanjang pergantian masa."
+        },
+        {
+          "id": 23,
+          "shatr_1": "ربِّ أحْيِنا شَاكِرين",
+          "shatr_2": "وتَوَفَّنَا مُسْلِمين",
+          "translation": "Wahai Tuhanku, hidupkanlah kami sebagai hamba yang bersyukur dan wafatkanlah kami dalam keadaan muslim."
+        },
+        {
+          "id": 24,
+          "shatr_1": "نبعَثُ مِنَ الآمنين",
+          "shatr_2": "في زُمْرَةِ السّابقين",
+          "translation": "Sehingga kami dibangkitkan termasuk golongan orang-orang yang aman sentosa di dalam barisan para pendahulu yang mulia."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "baits": [
+        {
+          "id": 25,
+          "shatr_1": "بِجَاهِ طهَ الرَّسول",
+          "shatr_2": "جُدْ رَبَّنا بالقَبول",
+          "translation": "Dengan kemuliaan Nabi Thaha Sang Rasul, bermurah hatilah wahai Tuhan kami dengan menerima amal dan doa kami."
+        },
+        {
+          "id": 26,
+          "shatr_1": "وهَبْ لنا كُلَّ سول",
+          "shatr_2": "ربِّ اسْتَجِبْ لي آمين",
+          "translation": "Dan karuniakanlah kepada kami segala yang kami pinta; wahai Tuhanku, kabulkanlah doaku, amin."
+        },
+        {
+          "id": 27,
+          "shatr_1": "عطاكَ ربي جَزيل",
+          "shatr_2": "وكُلّ فِعلَك جَميل",
+          "translation": "Pemberian-Mu wahai Tuhanku sungguh berlimpah dan seluruh ketetapan-Mu selalu indah."
+        },
+        {
+          "id": 28,
+          "shatr_1": "وفيك أملنا طويل",
+          "shatr_2": "فجُدْ على الطّامعين",
+          "translation": "Kepada-Mu harapan kami terbentang panjang, maka bermurah hatilah kepada hamba-hamba yang sangat mengharap rahmat-Mu."
+        },
+        {
+          "id": 29,
+          "shatr_1": "ياربِّ ضاقَ الخِناق",
+          "shatr_2": "مِنْ فِعْلِ مالا يُطاق",
+          "translation": "Wahai Tuhanku, kesempitan telah mencekik akibat perbuatan dan musibah yang tak tertanggungkan."
+        },
+        {
+          "id": 30,
+          "shatr_1": "فامنُنْ بِفَكِّ الغَلاق",
+          "shatr_2": "لِمَنْ بِذَنبهِ رَهين",
+          "translation": "Maka anugerahkanlah pembebasan dari belenggu kesulitan bagi orang yang tergadai oleh dosa-dosanya."
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "baits": [
+        {
+          "id": 31,
+          "shatr_1": "واغْفِرْ لكُلِّ الذّنوب",
+          "shatr_2": "واسْتُرْ لكُلِّ العُيوب",
+          "translation": "Ampunilah segala dosa dan tutupilah seluruh aib."
+        },
+        {
+          "id": 32,
+          "shatr_1": "واكشِفْ لكُلِّ الكُروب",
+          "shatr_2": "واكْفِ أذى المؤذين",
+          "translation": "Singkapkanlah segala kesusahan dan hindarkanlah kami dari gangguan orang-orang yang menyakiti."
+        },
+        {
+          "id": 33,
+          "shatr_1": "واخْتِمْ بأَحْسَنْ خِتام",
+          "shatr_2": "إذا دَنَى الإنصرام",
+          "translation": "Dan tutuplah hayat kami dengan sebaik-baik akhir kehidupan apabila ajal telah mendekat."
+        },
+        {
+          "id": 34,
+          "shatr_1": "وحَانَ حِينُ الحِمام",
+          "shatr_2": "وزَادَ رَشْحُ الجَبين",
+          "translation": "Tatkala waktu kematian telah tiba dan keringat di dahi kian bertambah."
+        },
+        {
+          "id": 35,
+          "shatr_1": "ثُمَّ الصَّلاة والسَّلام",
+          "shatr_2": "على شَفيع الأنام",
+          "translation": "Kemudian shalawat dan salam semoga tercurah kepada Nabi pemberi syafaat seluruh makhluk."
+        },
+        {
+          "id": 36,
+          "shatr_1": "والآلِ نِعْمَ الكِرام",
+          "shatr_2": "والصَّحْبِ والتّابعين",
+          "translation": "Serta kepada keluarga beliau yang amat mulia, para sahabat, dan para pengikutnya hingga akhir zaman."
+        }
+      ]
+    }
+  ]
+}

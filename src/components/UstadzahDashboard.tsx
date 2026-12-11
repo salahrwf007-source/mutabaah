@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Download,
   LogOut,
+  Settings,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -16,20 +17,27 @@ import {
   formatWibTime,
 } from '../lib/api';
 import { downloadDailyLogCardPng } from '../lib/pngCards';
+import { MenuCardIllustration } from '../lib/menuCardIllustrations';
+import { useAppTheme } from '../lib/theme';
 import { SHOLAT_LIST } from '../types/ibadah';
-import type { AuditHistoryItem, AuthSessionUser, UstadzahDailyLogView } from '../types/ibadah';
+import type { AuditHistoryItem, AuthSessionUser, ServerClockInfo, UstadzahDailyLogView } from '../types/ibadah';
 import { AdminCalendarReportView } from './AdminCalendarReportView';
 import { AdminTimeWindowModal } from './AdminTimeWindowModal';
 import { BACAAN_MENU_ITEMS, BacaanPlaceholderView, isBacaanKey } from './BacaanPlaceholderView';
 import type { BacaanKey } from './BacaanPlaceholderView';
 import { PWAInstallButton } from './PWAInstallButton';
+import { QasidahView } from './QasidahView';
 import { SantriManagementView } from './SantriManagementView';
+import { ThemeSettingsModal } from './ThemeSettingsModal';
+import { WiridBacaanView } from './WiridBacaanView';
+import { WiridReaderView } from './WiridReaderView';
 import { YasinReaderView } from './YasinReaderView';
 
 interface UstadzahDashboardProps {
   token: string | null;
   user: AuthSessionUser;
   initialTanggalWib: string;
+  serverInfo?: ServerClockInfo | null;
   onLogout: () => void;
 }
 
@@ -55,7 +63,7 @@ const ADMIN_MENU_CARDS: AdminMenuCard[] = [
     id: 'monitor',
     number: '05',
     title: 'Laporan Sholat',
-    subtitle: 'Sholat 5 waktu santri',
+    subtitle: 'Sholat wajib, Dhuha & Tahajud',
     icon: ClipboardCheck,
   },
   {
@@ -71,12 +79,16 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
   token,
   user,
   initialTanggalWib,
+  serverInfo,
   onLogout,
 }) => {
   const isOnline = useOnlineStatus();
+  const { theme } = useAppTheme();
+  const isDark = theme.mode === 'dark';
   const [navTab, setNavTab] = useState<AdminSection>('home');
 
   const [showTimeWindowModal, setShowTimeWindowModal] = useState(false);
+  const [showThemeSettings, setShowThemeSettings] = useState(false);
 
   const [selectedLog, setSelectedLog] = useState<UstadzahDailyLogView | null>(null);
   const [auditItems, setAuditItems] = useState<AuditHistoryItem[]>([]);
@@ -107,7 +119,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
   const isPlaceholder = isBacaanKey(navTab);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-slate-50">
+    <div className="app-shell relative z-10 min-h-dvh flex flex-col bg-transparent">
       {/* 3-Zone Top Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md no-print">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -163,8 +175,18 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() => setShowThemeSettings(true)}
+              aria-label="Pengaturan Tema"
+              title="Pengaturan Tema"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 sm:px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Settings className="h-3.5 w-3.5 text-emerald-600" />
+              <span className="hidden sm:inline">Pengaturan</span>
+            </button>
             <button
               type="button"
               onClick={onLogout}
@@ -188,33 +210,65 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
             </div>
           </div>
 
+          {serverInfo && (serverInfo.mode !== 'supabase' || serverInfo.supabase_tables_ready === false) && (
+            <div className="mb-3 sm:mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+              <div>
+                {serverInfo.mode !== 'supabase' ? (
+                  <>
+                    <span className="font-semibold">Penyimpanan Cloud Supabase belum aktif: </span>
+                    <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> belum dipasang di environment server. Data santri &amp; jadwal saat ini tersimpan di penyimpanan lokal server (tidak sinkron ke Supabase Cloud / APK).
+                  </>
+                ) : (
+                  <>
+                    <span className="font-semibold">Tabel Supabase belum dibuat: </span>
+                    Jalankan skrip <code className="font-mono">supabase/migrations/001_init.sql</code> di SQL Editor Supabase agar data santri &amp; jadwal tersimpan di Cloud.
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           <section
             aria-label="Menu Utama Admin"
-            className="grid flex-1 grid-cols-2 grid-rows-3 gap-2.5 sm:gap-4 md:grid-cols-3 md:grid-rows-2 md:flex-none md:min-h-[420px]"
+            className="grid flex-1 grid-cols-2 grid-rows-3 gap-2.5 sm:gap-4 md:grid-cols-3 md:grid-rows-2 md:flex-none md:min-h-[430px]"
           >
             {ADMIN_MENU_CARDS.map((card) => {
               const Icon = card.icon;
+              const category = card.id === 'monitor' ? 'sholat' : card.id;
               return (
                 <button
                   key={card.id}
                   type="button"
                   onClick={() => setNavTab(card.id)}
-                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 text-left transition-all duration-150 hover:border-emerald-300 hover:shadow-sm active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
-                  <div className="flex w-full items-start justify-between gap-2">
-                    <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <span className="font-mono text-[11px] font-medium text-slate-400 tabular-nums">
-                      {card.number}
-                    </span>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-1 top-1.5 bottom-0 w-[80%] sm:w-[74%] opacity-95 transition-transform duration-300 ease-out group-hover:scale-[1.05]"
+                  >
+                    <MenuCardIllustration category={category} isDark={isDark} />
                   </div>
 
-                  <div className="mt-2 min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2">
+                  <div
+                    aria-hidden="true"
+                    className="menu-card-scrim pointer-events-none absolute inset-0"
+                  />
+
+                  <div className="relative z-10 flex w-full items-start justify-start">
+                    <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70 transition-colors group-hover:bg-emerald-600 group-hover:text-white group-hover:ring-emerald-600">
+                      <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+                    </div>
+                  </div>
+
+                  <div className="relative z-10 mt-6 sm:mt-8 min-w-0 max-w-[90%] sm:max-w-[80%]">
+                    <span className="font-mono text-[10px] font-semibold tracking-wider text-emerald-700/80 tabular-nums">
+                      {card.number}
+                    </span>
+                    <h2 className="mt-0.5 text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2">
                       {card.title}
                     </h2>
-                    <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 truncate">
+                    <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 line-clamp-1">
                       {card.subtitle}
                     </p>
                   </div>
@@ -230,6 +284,23 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
               backLabel="Menu"
               onExit={() => setNavTab('home')}
             />
+          ) : navTab === 'wirid' ? (
+            <WiridBacaanView
+              backLabel="Kembali ke Menu Admin"
+              onBack={() => setNavTab('home')}
+            />
+          ) : navTab === 'tahlil' ? (
+            <WiridReaderView
+              wiridId="tahlil"
+              dataUrl="/data/tahlil.json"
+              backLabel="Menu"
+              onExit={() => setNavTab('home')}
+            />
+          ) : navTab === 'qasidah' ? (
+            <QasidahView
+              backLabel="Kembali ke Menu Admin"
+              onBack={() => setNavTab('home')}
+            />
           ) : isPlaceholder ? (
             <BacaanPlaceholderView
               bacaanKey={navTab as BacaanKey}
@@ -240,12 +311,20 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
             <>
               <h1 className="text-base sm:text-lg font-bold text-slate-900">
                 {navTab === 'monitor'
-                  ? 'Laporan Sholat 5 Waktu Santri'
+                  ? 'Laporan Sholat Santri'
                   : 'Kelola & Daftarkan Santri Baru'}
               </h1>
 
               {navTab === 'santri' ? (
-                <SantriManagementView token={token} />
+                <SantriManagementView
+                  token={token}
+                  userId={user.id}
+                  onSantriChanged={(removedSantriId) => {
+                    if (removedSantriId && selectedLog?.santri_id === removedSantriId) {
+                      setSelectedLog(null);
+                    }
+                  }}
+                />
               ) : (
                 <AdminCalendarReportView
                   token={token}
@@ -290,7 +369,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
             </div>
 
             <div className="overflow-y-auto p-6 space-y-5 text-xs">
-              {selectedLog.anomaly_flags.length > 0 && (
+              {Array.isArray(selectedLog.anomaly_flags) && selectedLog.anomaly_flags.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1">
                   <div className="font-semibold text-amber-900 flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4" />
@@ -301,7 +380,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
               )}
 
               <div>
-                <h3 className="font-semibold text-slate-900 mb-2">Rincian Sholat 5 Waktu (Waktu Server WIB)</h3>
+                <h3 className="font-semibold text-slate-900 mb-2">Rincian Sholat (Waktu Server WIB)</h3>
                 <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                   {SHOLAT_LIST.map((slot) => {
                     const entry = selectedLog.sholat_data[slot.key];
@@ -392,6 +471,10 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
           </div>
         </div>
       )}
+      <ThemeSettingsModal
+        isOpen={showThemeSettings}
+        onClose={() => setShowThemeSettings(false)}
+      />
     </div>
   );
 };

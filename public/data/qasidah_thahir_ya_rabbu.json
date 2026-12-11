@@ -1,0 +1,131 @@
+{
+  "id": "qasidah_thahir_ya_rabbu",
+  "title_ar": "يَا رَبُّ يَا كَرِيمُ يَا حَيُّ يَا قَيُّومُ",
+  "title_latin": "Ya Rabbu Ya Karimu Ya Hayyu Ya Qayyum",
+  "author_ar": "لِلْحَبِيبِ عَبْدِ اللهِ بْنِ حُسَيْنِ بْنِ طَاهِر (ت ١٢٧٢هـ)",
+  "author_latin": "Al-Habib Abdullah bin Husain bin Thahir (w. 1272 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "يَارَبُّ يَا كَرِيمُ يَاحَيُّ يَا قَيُّومُ",
+          "shatr_2": "يَا مَنْ بِنا رَحِيمٌ وَفَضْلُهُ عَمِيمُ",
+          "translation": "Wahai Tuhanku Yang Maha Pemurah, Maha Hidup lagi Maha Berdiri Sendiri; wahai Yang Maha Penyayang kepada kami dan karunia-Nya meliputi segalanya."
+        },
+        {
+          "id": 2,
+          "shatr_1": "يَا سَامِعَ الدُّعَاءِ وَرَافِعَ السَّمَاءِ",
+          "shatr_2": "يَا ذَا الْعَطَا الْهَتَّانِ وَالْجُودِ وَالْإِحْسَانِ",
+          "translation": "Wahai Dzat Yang Maha Mendengar doa dan Meninggikan langit; wahai Pemilik pemberian yang deras mengalir, kedermawanan, dan kebaikan."
+        },
+        {
+          "id": 3,
+          "shatr_1": "أَصْلِحْ لَنَا السَّرِيرَةَ وَنَوِّرِ الْبَصِيرَهْ",
+          "shatr_2": "وَأَصْلِحِ الْقُلُوبَا وَاغْفِرْ لَنَا الذُّنُوبَا",
+          "translation": "Perbaikilah batin kami dan terangilah mata hati kami; perbaikilah hati kami dan ampunilah dosa-dosa kami."
+        },
+        {
+          "id": 4,
+          "shatr_1": "وَاسْتُرْ لَنَا الْعُيُوبَا وَأَعْطِنَا الْمَحْبُوبَا",
+          "shatr_2": "وَاكْشِفِ الْكُرُوبَا وَاكْفِنَا الْمَرْهُوبَا",
+          "translation": "Tutupilah aib-aib kami, berilah kami apa yang kami cintai, singkapkanlah segala kesusahan, dan lindungilah kami dari segala yang menakutkan."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 5,
+          "shatr_1": "أَحْسِنْ كَمَا أَحْسَنْتَا وَاسْتُرْ كَمَا سَتَرْتَا",
+          "shatr_2": "وَزِدْ كَمَا قَدْ زِدْتَا وَجُدْ كَمَا قَدْ جُدْتَا",
+          "translation": "Berbuat baiklah kepada kami sebagaimana Engkau telah berbuat baik, tutupilah aib kami sebagaimana Engkau telah menutupinya, tambahkanlah nikmat-Mu, dan bermurah hatilah sebagaimana Engkau biasa bermurah hati."
+        },
+        {
+          "id": 6,
+          "shatr_1": "أَتْمِمْ بِمَا أَنْعَمْتَا وَمَا بِهِ مَنَنْتَا",
+          "shatr_2": "وَاحْفَظْ لِمَا أَكْرَمْتَا وَمَا بِهِ عَرَّفْتَا",
+          "translation": "Sempurnakanlah nikmat dan anugerah yang telah Engkau berikan, serta jagalah kemuliaan dan makrifat yang telah Engkau kenalkan kepada kami."
+        },
+        {
+          "id": 7,
+          "shatr_1": "وَاخْتِمْ لَنَا بِالْحُسْنَى يَا رَبُّ وَاعْفُ عَنَّا",
+          "shatr_2": "فَإِنَّنَا ظَلَمْنَا أَنْفُسَنَا وَخُنَّا",
+          "translation": "Tutuplah akhir hayat kami dengan kebaikan wahai Rabb, dan maafkanlah kami; sungguh kami telah menzalimi diri kami sendiri dan berkhianat terhadap amanah."
+        },
+        {
+          "id": 8,
+          "shatr_1": "نَقُولُ بِاللِّسَانِ مَا لَيْسَ بِالْجَنَانِ",
+          "shatr_2": "وَنُظْهِرُ الْإِحْسَانَا وَنُخْفِي الْبُهْتَانَا",
+          "translation": "Kami mengucapkan dengan lisan apa yang tidak ada di dalam hati; kami menampakkan kebaikan namun menyembunyikan kedustaan."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 9,
+          "shatr_1": "نَأْمُرُ بِمَا لَا نَعْمَلْ وَنَأْتِي مَا لَا نَجْهَلْ",
+          "shatr_2": "إِحْسَانُنَا مَسَاوِي وَصِدْقُنَا دَعَاوِي",
+          "translation": "Kami memerintahkan kebaikan yang tidak kami kerjakan dan mengerjakan keburukan yang kami ketahui hukumnya; kebaikan kami penuh cela dan kejujuran kami hanya pengakuan belaka."
+        },
+        {
+          "id": 10,
+          "shatr_1": "نُرَائِي لِلْخَلَائِقْ",
+          "shatr_2": "وَلِلْوَرَى نُنَافِقْ",
+          "translation": "Kami berbuat riya di hadapan para makhluk dan bersikap munafik di tengah-tengah manusia."
+        },
+        {
+          "id": 11,
+          "shatr_1": "يَا رَبَّنَا اعْتَرَفْنَا بِأَنَّنَا اقْتَرَفْنَا",
+          "shatr_2": "وَأَنَّنَا أَسْرَفْنَا عَلَى لَظَى أَشْرَفْنَا",
+          "translation": "Wahai Tuhan kami, kami mengakui bahwa kami telah berbuat dosa dan melampaui batas hingga hampir saja terjerumus ke dalam neraka Lazha."
+        },
+        {
+          "id": 12,
+          "shatr_1": "فَتُبْ عَلَيْنَا تَوْبَهْ تَغْسِلُ كُلَّ حَوْبَهْ",
+          "shatr_2": "وَاسْتُرْ لَنَا الْعَوْرَاتِ وَآمِنِ الرَّوْعَاتِ",
+          "translation": "Maka terimalah tobat kami dengan tobat yang membasuh setiap dosa; tutupilah aurat dan aib kami serta tenangkanlah rasa takut kami."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 13,
+          "shatr_1": "وَاغْفِرْ لِوَالِدَيْنَا رَبِّي وَمَوْلُودِينَا",
+          "shatr_2": "وَالْأَهْلِ وَالْإِخْوَانِ وَسَائِرِ الْخِلَانِ",
+          "translation": "Ampunilah kedua orang tua kami ya Rabbi, anak-anak keturunan kami, keluarga, saudara-saudara, dan seluruh sahabat kami."
+        },
+        {
+          "id": 14,
+          "shatr_1": "وَكُلِّ ذِي مَحَبَّهْ أَوْ جِيرَةٍ أَوْ صُحْبَهْ",
+          "shatr_2": "وَالْمُسْلِمِينَ أَجْمَعْ آمِينَ رَبِّي أَسْمَعْ",
+          "translation": "Juga setiap orang yang memiliki rasa cinta karena Allah, para tetangga, para sahabat, serta kaum muslimin seluruhnya; kabulkanlah ya Rabbi Yang Maha Mendengar."
+        },
+        {
+          "id": 15,
+          "shatr_1": "فَضْلًا وَجُودًا مَنَّا لَا بِاكْتِسَابٍ مِنَّا",
+          "shatr_2": "بِالْمُصْطَفَى الرَّسُولِ نَحْظَى بِكُلِّ سُولِ",
+          "translation": "Semuanya semata-mata karena karunia, kemurahan, dan anugerah-Mu, bukan karena usaha kami; dengan berkah Al-Musthafa Sang Rasul kami meraih segala permohonan."
+        },
+        {
+          "id": 16,
+          "shatr_1": "صَلَّى وَسَلَّمَ رَبِّي عَلَيْهِ عَدَّ الْحَبِّ",
+          "shatr_2": "وَآلِهِ وَالصَّحْبِ عِدَادَ طَشِّ السُّحْبِ",
+          "translation": "Semoga Tuhanku melimpahkan shalawat dan salam kepadanya sebanyak bilangan biji-bijian, juga kepada keluarga dan para sahabatnya sebanyak rintik hujan dari awan."
+        },
+        {
+          "id": 17,
+          "shatr_1": "وَالْحَمْدُ لِلْإِلَهِ فِي الْبَدْءِ وَالتَّنَاهِي",
+          "shatr_2": "حَمْدًا كَثِيرًا دَايِم مَا هَبَّتِ النَّسَايِم",
+          "translation": "Dan segala puji bagi Allah pada permulaan dan penghabisan, pujian yang banyak lagi abadi selama angin sepoi-sepoi masih berhembus."
+        }
+      ]
+    }
+  ]
+}

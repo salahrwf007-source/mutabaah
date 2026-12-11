@@ -50,7 +50,7 @@ export default defineConfig(() => {
           skipWaiting: true,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,otf}', 'data/yasin.json'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,otf}', 'data/*.json'],
           runtimeCaching: [
             {
               urlPattern: /^\/api\/.*/i,

@@ -18,6 +18,11 @@
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--app-bg, #f8fafc);
+  }
+
+  body {
+    background-color: transparent;
   }
 
   .tabular-nums {
@@ -40,6 +45,239 @@
     font-variant-ligatures: normal;
     -webkit-font-smoothing: antialiased;
   }
+
+  .font-arabic-plain {
+    font-family: "Amiri", "Noto Naskh Arabic", ui-serif, Georgia, serif;
+    font-variant-ligatures: normal;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Global Dark Mode: otomatis membuat semua tulisan terang & permukaan gelap yang kontras */
+html.app-dark {
+  color-scheme: dark;
+  color: #f8fafc;
+}
+
+html.app-dark .app-shell {
+  color: #f8fafc;
+}
+
+html.app-dark .app-shell .bg-white {
+  background-color: rgba(17, 24, 39, 0.94);
+}
+
+html.app-dark .app-shell .bg-white\/95 {
+  background-color: rgba(15, 23, 42, 0.92);
+}
+
+html.app-dark .app-shell .bg-slate-50 {
+  background-color: rgba(30, 41, 59, 0.86);
+}
+
+html.app-dark .app-shell .bg-slate-50\/40,
+html.app-dark .app-shell .bg-slate-50\/70,
+html.app-dark .app-shell .bg-slate-50\/80 {
+  background-color: rgba(30, 41, 59, 0.58);
+}
+
+html.app-dark .app-shell .bg-slate-100 {
+  background-color: rgba(30, 41, 59, 0.94);
+}
+
+html.app-dark .app-shell .bg-slate-200,
+html.app-dark .app-shell .bg-slate-200\/80 {
+  background-color: rgba(51, 65, 85, 0.85);
+}
+
+html.app-dark .app-shell .bg-slate-800 {
+  background-color: #334155;
+}
+
+html.app-dark .app-shell .bg-slate-900 {
+  background-color: #334155;
+}
+
+html.app-dark .app-shell .bg-emerald-50,
+html.app-dark .app-shell .bg-emerald-100 {
+  background-color: color-mix(in srgb, var(--color-emerald-500, #10b981) 18%, rgba(15, 23, 42, 0.9));
+}
+
+html.app-dark .app-shell .bg-amber-50,
+html.app-dark .app-shell .bg-amber-100 {
+  background-color: rgba(120, 53, 15, 0.34);
+}
+
+html.app-dark .app-shell .bg-red-50 {
+  background-color: rgba(127, 29, 29, 0.34);
+}
+
+/* Automatic bright/light typography in Dark Mode */
+html.app-dark .app-shell .text-slate-950,
+html.app-dark .app-shell .text-slate-900 {
+  color: #f8fafc;
+}
+
+html.app-dark .app-shell .text-slate-800 {
+  color: #f1f5f9;
+}
+
+html.app-dark .app-shell .text-slate-700 {
+  color: #e2e8f0;
+}
+
+html.app-dark .app-shell .text-slate-600 {
+  color: #cbd5e1;
+}
+
+html.app-dark .app-shell .text-slate-500 {
+  color: #cbd5e1;
+}
+
+html.app-dark .app-shell .text-slate-400 {
+  color: #94a3b8;
+}
+
+html.app-dark .app-shell .text-emerald-950,
+html.app-dark .app-shell .text-emerald-900,
+html.app-dark .app-shell .text-emerald-800 {
+  color: var(--app-accent-pale, #a7f3d0);
+}
+
+html.app-dark .app-shell .text-emerald-700,
+html.app-dark .app-shell .text-emerald-600 {
+  color: var(--app-accent-light, #34d399);
+}
+
+html.app-dark .app-shell .text-amber-900,
+html.app-dark .app-shell .text-amber-800 {
+  color: #fde68a;
+}
+
+html.app-dark .app-shell .text-amber-700 {
+  color: #fcd34d;
+}
+
+html.app-dark .app-shell .text-red-800,
+html.app-dark .app-shell .text-red-700,
+html.app-dark .app-shell .text-rose-700 {
+  color: #fecaca;
+}
+
+html.app-dark .app-shell .text-red-600,
+html.app-dark .app-shell .text-red-500 {
+  color: #fca5a5;
+}
+
+html.app-dark .app-shell .text-white {
+  color: #ffffff;
+}
+
+/* Borders & Dividers in Dark Mode */
+html.app-dark .app-shell .border-slate-100,
+html.app-dark .app-shell .border-slate-200,
+html.app-dark .app-shell .border-slate-300 {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+html.app-dark .app-shell .divide-slate-100 > :not(:last-child),
+html.app-dark .app-shell .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+html.app-dark .app-shell .border-emerald-200,
+html.app-dark .app-shell .border-emerald-300 {
+  border-color: color-mix(in srgb, var(--color-emerald-400, #34d399) 36%, transparent);
+}
+
+html.app-dark .app-shell .border-amber-200,
+html.app-dark .app-shell .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
+html.app-dark .app-shell .border-red-200,
+html.app-dark .app-shell .border-rose-200 {
+  border-color: rgba(248, 113, 113, 0.38);
+}
+
+/* Inputs, Selects & Textareas in Dark Mode */
+html.app-dark .app-shell input:not([type="range"]):not([type="color"]),
+html.app-dark .app-shell select,
+html.app-dark .app-shell textarea {
+  color: #f8fafc;
+  background-color: rgba(15, 23, 42, 0.85);
+  border-color: rgba(148, 163, 184, 0.32);
+}
+
+html.app-dark .app-shell input::placeholder,
+html.app-dark .app-shell textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* Hover States in Dark Mode */
+html.app-dark .app-shell .hover\:bg-slate-50:hover,
+html.app-dark .app-shell .hover\:bg-slate-100:hover {
+  background-color: rgba(51, 65, 85, 0.65);
+}
+
+html.app-dark .app-shell .hover\:text-slate-900:hover {
+  color: #ffffff;
+}
+
+html.app-dark .app-shell .group:hover .group-hover\:text-white {
+  color: #ffffff;
+}
+
+/* Custom Background Photo Mode: translucent surfaces so uploaded photo shines through cleanly */
+html.has-bg-image .app-shell .bg-white {
+  background-color: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(8px);
+}
+
+html.has-bg-image .app-shell .bg-white\/95 {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(10px);
+}
+
+html.has-bg-image.app-dark .app-shell .bg-white {
+  background-color: rgba(17, 24, 39, 0.82);
+  backdrop-filter: blur(8px);
+}
+
+html.has-bg-image.app-dark .app-shell .bg-white\/95 {
+  background-color: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(10px);
+}
+
+html.has-bg-image .app-shell .theme-modal-surface,
+html.has-bg-image .app-shell .fixed.inset-0 .bg-white {
+  background-color: rgba(255, 255, 255, 0.97);
+}
+
+html.has-bg-image.app-dark .app-shell .theme-modal-surface,
+html.has-bg-image.app-dark .app-shell .fixed.inset-0 .bg-white {
+  background-color: rgba(15, 23, 42, 0.97);
+}
+
+/* Home Menu Card contrast scrim for crisp legibility over category vector illustrations */
+.app-shell .menu-card-scrim {
+  background: linear-gradient(
+    22deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.84) 44%,
+    rgba(255, 255, 255, 0.08) 85%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+html.app-dark .app-shell .menu-card-scrim {
+  background: linear-gradient(
+    22deg,
+    rgba(17, 24, 39, 0.96) 0%,
+    rgba(17, 24, 39, 0.82) 44%,
+    rgba(17, 24, 39, 0.08) 85%,
+    rgba(17, 24, 39, 0) 100%
+  );
 }
 
 @media print {

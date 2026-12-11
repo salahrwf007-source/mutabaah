@@ -1,0 +1,137 @@
+{
+  "id": "qasidah_haddad_salamun",
+  "title_ar": "سَلَامٌ سَلَامٌ كَمِسْكِ الْخِتَامْ",
+  "title_latin": "Salamun Salamun ka-Miskil Khitam",
+  "author_ar": "لِلْإِمَامِ عَبْدِ اللهِ بْنِ عَلَوِيٍّ الْحَدَّادِ (ت ١١٣٢هـ)",
+  "author_latin": "Al-Imam Abdullah bin Alawi Al-Haddad (w. 1132 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "سَلَامٌ سَلَامٌ كَمِسْكِ الْخِتَامْ",
+          "shatr_2": "عَلَيْكُمْ أُحَيْبَابَنَا يَا كِرَامْ",
+          "translation": "Salam sejahtera bagaikan kasturi penutup, tercurah atas kalian wahai kekasih-kekasih kami yang mulia."
+        },
+        {
+          "id": 2,
+          "shatr_1": "وَمَنْ ذِكْرُهُمْ أُنْسُنَا فِي الظَّلَامْ",
+          "shatr_2": "وَنُورٌ لَنَا بَيْنَ هَذَا الْأَنَامْ",
+          "translation": "Yaitu mereka yang mengingatnya menjadi penghibur kami dalam kegelapan, serta menjadi cahaya bagi kami di tengah umat manusia."
+        },
+        {
+          "id": 3,
+          "shatr_1": "مَلَكْتُمْ فُؤَادِي وَرَبِّ الْعِبَادْ",
+          "shatr_2": "وَأَنْتُمْ مَرَامِي وَأَقْصَى الْمُرَادْ",
+          "translation": "Demi Tuhan sekalian hamba, kalian telah memiliki hatiku sepenuhnya; kalianlah cita-cita dan puncak keinginanku."
+        },
+        {
+          "id": 4,
+          "shatr_1": "فَهَلْ تُسْعِدُونِي بِصَفْوِ الْوِدَادْ",
+          "shatr_2": "وَهَلْ تَمْنَحُونِي شَرِيفَ الْمَقَامْ",
+          "translation": "Sudikah kalian membahagiakanku dengan kemurnian cinta, dan menganugerahiku kedudukan mulia di sisi kalian?"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 5,
+          "shatr_1": "أَنَا عَبْدُكُمْ يَا أُهَيْلَ الْوَفَا",
+          "shatr_2": "وَفِي قُرْبِكُمْ مَرْهَمِي وَالشِّفَا",
+          "translation": "Aku hanyalah pelayan kalian wahai ahli kesetiaan, dan dalam kedekatan dengan kalian terdapat obat serta kesembuhanku."
+        },
+        {
+          "id": 6,
+          "shatr_1": "فَلَا تُسْقِمُونِي بِطُولِ الْجَفَا",
+          "shatr_2": "وَمُنُّوا بِوَصْلٍ وَلَوْ فِي الْمَنَامْ",
+          "translation": "Janganlah kalian sakiti diriku dengan panjangnya keterpisahan, berilah anugerah perjumpaan walau hanya dalam mimpi."
+        },
+        {
+          "id": 7,
+          "shatr_1": "أَمُوتُ وَأَحْيَا عَلَى حُبِّكُمْ",
+          "shatr_2": "وَذُلِّي لَدَيْكُمْ وَعِزِّي بِكُمْ",
+          "translation": "Aku mati dan hidup di atas cinta kepada kalian; kerendahan diriku di hadapan kalian adalah kemuliaanku."
+        },
+        {
+          "id": 8,
+          "shatr_1": "وَرَاحَاتُ رُوحِي رَجَا قُرْبِكُمْ",
+          "shatr_2": "وَعَزْمِي وَقَصْدِي إِلَيْكُمْ دَوَامْ",
+          "translation": "Ketenteraman jiwaku adalah harapan mendekat kepada kalian, sedangkan tekad dan tujuanku tertuju kepada kalian selamanya."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 9,
+          "shatr_1": "فَلَا عِشْتُ إِنْ كَانَ قَلْبِي سَكَنْ",
+          "shatr_2": "إِلَى الْبُعْدِ عَنْ أَهْلِهِ وَالْوَطَنْ",
+          "translation": "Tiada arti hidupku jika hatiku sampai merasa tenang berjauhan dari kekasih dan kampung halamannya."
+        },
+        {
+          "id": 10,
+          "shatr_1": "وَمَنْ حُبُّهُمْ فِي الْحَشَا قَدْ قَطَنْ",
+          "shatr_2": "وَخَامَرَ مِنِّي جَمِيعَ الْعِظَامْ",
+          "translation": "Yaitu mereka yang cintanya telah bersemayam di lubuk hatiku, serta merasuk hingga ke seluruh tulang belulangku."
+        },
+        {
+          "id": 11,
+          "shatr_1": "إِذَا مَرَّ بِالْقَلْبِ ذِكْرُ الْحَبِيبْ",
+          "shatr_2": "وَوَادِي الْعَقِيقِ وَذَاكَ الْكَثِيبْ",
+          "translation": "Apabila terlintas di hati kenangan tentang sang kekasih, Lembah Aqiq, dan bukit pasir itu,"
+        },
+        {
+          "id": 12,
+          "shatr_1": "يَمِيلُ كَمَيْلِ الْقَضِيبِ الرَّطِيبْ",
+          "shatr_2": "وَيَهْتَزُّ مِنْ شَوْقِهِ وَالْغَرَامْ",
+          "translation": "Hati pun condong meliuk bak ranting yang basah, bergetar hebat karena kerinduan dan mabuk cinta."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 13,
+          "shatr_1": "أَمُوتُ وَمَا زُرْتُ ذَاكَ الْفِنَا",
+          "shatr_2": "وَتِلْكَ الْخِيَامَ وَفِيهَا الْمُنَى",
+          "translation": "Betapa pedih bila aku mati sebelum sempat menziarahi halaman mulia itu dan kemah-kemah tempat bersemayam segala dambaan."
+        },
+        {
+          "id": 14,
+          "shatr_1": "وَلَمْ أَدْنُ يَوْماً مَعَ مَنْ دَنَا",
+          "shatr_2": "لِلَثْمِ الْمُحَيَّا وَشُرْبِ الْمُدَامْ",
+          "translation": "Dan belum pernah sehari pun aku mendekat bersama orang-orang pilihan untuk mencium wajah mulia dan meneguk minuman ma'rifat."
+        },
+        {
+          "id": 15,
+          "shatr_1": "لَئِنْ كَانَ هَذَا فَيَا غُرْبَتِي",
+          "shatr_2": "وَيَا طُولَ حُزْنِي وَيَا كُرْبَتِي",
+          "translation": "Seandainya demikian nasibku, maka alangkah terasingnya diriku, alangkah panjang kesedihan dan deritaku."
+        },
+        {
+          "id": 16,
+          "shatr_1": "وَلِي حُسْنُ ظَنٍّ بِهِ قُرْبَتِي",
+          "shatr_2": "بِرَبِّي وَحَسْبِي بِهِ يَا غُلَامْ",
+          "translation": "Namun aku memiliki prasangka baik kepada Tuhanku yang menjadi jalan kedekatanku, dan cukuplah Dia bagiku."
+        },
+        {
+          "id": 17,
+          "shatr_1": "عَسَى اللهُ يَشْفِي غَلِيلَ الصُّدُودْ",
+          "shatr_2": "بِوَصْلِ الْحَبَائِبْ وَفَكِّ الْقُيُودْ",
+          "translation": "Semoga Allah menyembuhkan dahaga keterpisahan ini dengan mempertemukan kembali para kekasih dan melepaskan segala belenggu."
+        },
+        {
+          "id": 18,
+          "shatr_1": "فَرَبِّي رَحِيمٌ كَرِيمٌ وَدُودْ",
+          "shatr_2": "يَجُودُ عَلَى مَنْ يَشَا بِالْمَرَامْ",
+          "translation": "Sungguh Tuhanku Maha Penyayang, Maha Mulia, lagi Maha Pengasih; Dia menganugerahkan segala keinginan kepada siapa saja yang Dia kehendaki."
+        }
+      ]
+    }
+  ]
+}

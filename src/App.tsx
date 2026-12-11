@@ -15,6 +15,7 @@ import {
   fetchServerStatus,
   logoutSession,
 } from './lib/api';
+import { AppThemeBackdrop, ThemeProvider } from './lib/theme';
 import type { AuthResponse, AuthSessionUser, ServerClockInfo } from './types/ibadah';
 
 // Only non-secret UI display profile is stored so the app reopens offline without re-login;
@@ -101,7 +102,8 @@ export default function App() {
   };
 
   return (
-    <>
+    <ThemeProvider>
+      <AppThemeBackdrop />
       {!user ? (
         <AuthScreen
           serverInfo={serverInfo}
@@ -119,11 +121,12 @@ export default function App() {
           token={token}
           user={user}
           initialTanggalWib={serverInfo?.tanggal_wib || new Date().toISOString().slice(0, 10)}
+          serverInfo={serverInfo}
           onLogout={handleLogout}
         />
       )}
 
       <OfflineIndicator />
-    </>
+    </ThemeProvider>
   );
 }

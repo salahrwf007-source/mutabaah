@@ -25,6 +25,10 @@ function windowsToDraft(windows: SholatWindowsMap): DraftTimesMap {
       start: formatMinutesToHHMM(windows.subuh.startMinutes),
       end: formatMinutesToHHMM(windows.subuh.endMinutes),
     },
+    dhuha: {
+      start: formatMinutesToHHMM(windows.dhuha.startMinutes),
+      end: formatMinutesToHHMM(windows.dhuha.endMinutes),
+    },
     dzuhur: {
       start: formatMinutesToHHMM(windows.dzuhur.startMinutes),
       end: formatMinutesToHHMM(windows.dzuhur.endMinutes),
@@ -40,6 +44,10 @@ function windowsToDraft(windows: SholatWindowsMap): DraftTimesMap {
     isya: {
       start: formatMinutesToHHMM(windows.isya.startMinutes),
       end: formatMinutesToHHMM(windows.isya.endMinutes),
+    },
+    tahajud: {
+      start: formatMinutesToHHMM(windows.tahajud.startMinutes),
+      end: formatMinutesToHHMM(windows.tahajud.endMinutes),
     },
   };
 }

@@ -1,13 +1,13 @@
 import React from 'react';
 import {
   ArrowLeft,
-  BookMarked,
   BookOpen,
+  Feather,
   HeartHandshake,
   ScrollText,
 } from 'lucide-react';
 
-export type BacaanKey = 'rotibul_athos' | 'rotibul_hadad' | 'yasin' | 'tahlil';
+export type BacaanKey = 'wirid' | 'yasin' | 'tahlil' | 'qasidah';
 
 export interface BacaanMenuItem {
   id: BacaanKey;
@@ -20,24 +20,16 @@ export interface BacaanMenuItem {
 
 export const BACAAN_MENU_ITEMS: BacaanMenuItem[] = [
   {
-    id: 'rotibul_athos',
+    id: 'wirid',
     number: '01',
-    title: 'Rotibul Athos',
-    subtitle: 'Wirid & bacaan',
-    placeholderSubtitle: 'Wadah bacaan Rotibul Athos',
+    title: 'Wirid & Bacaan',
+    subtitle: 'Ratib, Wirdul Lathif & Doa',
+    placeholderSubtitle: 'Kumpulan wirid, ratib, dan doa harian',
     icon: BookOpen,
   },
   {
-    id: 'rotibul_hadad',
-    number: '02',
-    title: 'Rotibul Hadad',
-    subtitle: 'Wirid & bacaan',
-    placeholderSubtitle: 'Wadah bacaan Rotibul Hadad',
-    icon: BookMarked,
-  },
-  {
     id: 'yasin',
-    number: '03',
+    number: '02',
     title: 'Surah Yasin',
     subtitle: '83 Ayat · 6 Halaman',
     placeholderSubtitle: 'Bacaan Surah Yasin Mushaf',
@@ -45,20 +37,28 @@ export const BACAAN_MENU_ITEMS: BacaanMenuItem[] = [
   },
   {
     id: 'tahlil',
-    number: '04',
+    number: '03',
     title: 'Tahlil',
-    subtitle: 'Doa & dzikir',
-    placeholderSubtitle: 'Wadah bacaan & doa Tahlil',
+    subtitle: 'Bacaan tahlil & doa lengkap',
+    placeholderSubtitle: 'Bacaan tahlil & doa lengkap',
     icon: HeartHandshake,
+  },
+  {
+    id: 'qasidah',
+    number: '04',
+    title: 'Qasidah',
+    subtitle: 'Karya per pengarang',
+    placeholderSubtitle: 'Wadah kumpulan qasidah berdasarkan pengarang',
+    icon: Feather,
   },
 ];
 
 export function isBacaanKey(value: string): value is BacaanKey {
   return (
-    value === 'rotibul_athos' ||
-    value === 'rotibul_hadad' ||
+    value === 'wirid' ||
     value === 'yasin' ||
-    value === 'tahlil'
+    value === 'tahlil' ||
+    value === 'qasidah'
   );
 }
 

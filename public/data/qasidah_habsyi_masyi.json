@@ -1,0 +1,120 @@
+{
+  "id": "qasidah_habsyi_masyi",
+  "title_ar": "مَا شِي كَمَا مَجْمَعْ الْمَوْلِدْ يُجَلِّي الْكُرُوبْ",
+  "title_latin": "Ma Syi Kama Majma'ul Maulid Yujallil Kurub",
+  "author_ar": "لِلْحَبِيبِ عَلِيِّ بْنِ مُحَمَّدِ الحَبَشِي (ت ١٣٣٣هـ)",
+  "author_latin": "Al-Habib Ali bin Muhammad Al-Habsyi (w. 1333 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "is_reff": true,
+          "shatr_1": "يا رب صل على المختار طب القلوب",
+          "shatr_2": "",
+          "translation": "Wahai Tuhanku, limpahkanlah shalawat atas Nabi pilihan sang penawar segala hati."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 2,
+          "shatr_1": "مَا شِي كَمَا مَجْمَعْ الْمَوْلِدْ يُجَلِّي الْكُرُوبْ",
+          "shatr_2": "ذَا وَقْتْ تَوْبَتْكْ يَا الْعَاصِي إِذَا بَا تَتُوبْ",
+          "translation": "Tiada perkumpulan yang lebih menyingkap kesusahan selain majelis maulid; inilah saat tobatmu wahai pendosa bila engkau hendak bertobat."
+        },
+        {
+          "id": 3,
+          "shatr_1": "ذَا وَقْتْ أَوْبَتْكْ يَا الشَّارِدْ إِذَا بَا تَؤُوبْ",
+          "shatr_2": "ذَا جَمْعْ لَا شَكَّ تُغْفَرْ بِهْ جَمِيعُ الذُّنُوبْ",
+          "translation": "Inilah waktu kembalimu wahai yang lari menjauh jika engkau ingin kembali; majelis ini tak diragukan lagi menjadi sebab diampuninya seluruh dosa."
+        },
+        {
+          "id": 4,
+          "shatr_1": "فِي جَاهْ خَيْرِ الْوَرَى الْهَادِي حَبِيبِ الْقُلُوبْ",
+          "shatr_2": "حَبِيبْنَا لِي تَعَكَّتْ هُوَ يْفُكَّ الْعُصُوبْ",
+          "translation": "Dengan berkah sebaik-baik manusia, Sang Pemberi petunjuk kekasih hati; kekasih kita yang apabila urusan menjadi kusut, beliaulah pengurai segala kesulitan."
+        },
+        {
+          "id": 5,
+          "shatr_1": "هُوَ شَمْسْنَا الشَّارِقَهْ لِي مَا لَهَا شَيْ غُرُوبْ",
+          "shatr_2": "يَا حَاضِرِينْ ابْشِرُوا سَالَتْ جَمِيعُ الشُّعُوبْ",
+          "translation": "Beliaulah matahari kami yang bersinar terbit tanpa pernah terbenam; wahai hadirin bergembiralah, seluruh lembah rahmat telah mengalir deras."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 6,
+          "shatr_1": "وَادِي النَّبِي لِي فَتَكْ يُمْلِي جَمِيعَ الْجُرُوبْ",
+          "shatr_2": "ذَا حُسْنْ ظَنِّي وَعِنْدَ الله عِلْمُ الْغُيُوبْ",
+          "translation": "Lembah rahmat Nabi bila meluap akan mengairi seluruh ladang hati; inilah baik sangkaku, sedangkan di sisi Allah segala ilmu gaib berada."
+        },
+        {
+          "id": 7,
+          "shatr_1": "إِذَا بَغَى رَبُّنَا سَهَّلْ جَمِيعَ الصُّعُوبْ",
+          "shatr_2": "حَبَّهْ إِذَا بَارِكِ الْمَوْلَى تِلَقِّي حُبُوبْ",
+          "translation": "Apabila Tuhan kita berkehendak, Dia memudahkan segala yang sukar; sebutir benih bila diberkahi Allah akan tumbuh menghasilkan banyak bulir."
+        },
+        {
+          "id": 8,
+          "shatr_1": "مِنْ رَحْمَةِ الله قَدْ طَلَعَتْ عَلَيْنَا طُهُوبْ",
+          "shatr_2": "آخِرْ رَبِيعْ أَوَّلِ الْمَشْهُورْ تَحْيِ الْجُدُوبْ",
+          "translation": "Dari rahmat Allah telah muncul awan-awan keberkahan menaungi kita, di penghujung bulan Rabiul Awwal yang masyhur menghidupkan tanah hati yang gersang."
+        },
+        {
+          "id": 9,
+          "shatr_1": "هَبَّتْ عَلَيْنَا مِنَ الْمُخْتَارْ طَهَ هَبُوبْ",
+          "shatr_2": "كُلُّ نَسِقْ طَيِّبَهَا الله تِلْكَ الطُّيُوبْ",
+          "translation": "Berhembus kepada kita angin semerbak karunia dari Nabi pilihan Thaha; segala macam wewangian rohani diberkahi Allah dengan keharuman itu."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 10,
+          "shatr_1": "مَجْمَعْ يَقَعْ مَا مَثِيلُهْ فِي شَمَالْ أَوْ جَنُوبْ",
+          "shatr_2": "نُورِ النَّبِي فِيهْ خَالِصْ قَطْ مَا فِيهْ شُوبْ",
+          "translation": "Majelis agung yang tiada bandingannya baik di utara maupun di selatan; cahaya Nabi di dalamnya murni suci tanpa sedikit pun noda campuran."
+        },
+        {
+          "id": 11,
+          "shatr_1": "عَسَلْ مُصَفَّى وَقَعْ جَنَّاهْ مِنْ خَيْرِ نُوبْ",
+          "shatr_2": "حَكَيْتْ بِالصِّدْقْ مَا نَا فِي مَقَالِي كَذُوبْ",
+          "translation": "Bagaikan madu murni tersaring yang dipanen dari lebah terbaik; aku berkisah dengan jujur, bukanlah aku pendusta dalam ucapanku."
+        },
+        {
+          "id": 12,
+          "shatr_1": "ذَا مَجْمَعْ الصِّدْقْ شُو ذَا مِنْ خِيَارِ الْحُظُوبْ",
+          "shatr_2": "يَا حَاضِرِينْ اسْمَعُوا قَوْلِي وَشِلُّوهْ دُوبْ",
+          "translation": "Inilah perkumpulan kebenaran dan sebaik-baik bagian keberuntungan; wahai hadirin dengarkanlah perkataanku dan peganglah erat-erat selamanya."
+        },
+        {
+          "id": 13,
+          "shatr_1": "مِنْ بَعْدْ ذَا الْيَوْمْ بَا تُسْتَرْ جَمِيعُ الْعُيُوبْ",
+          "shatr_2": "مِنْ بَعْدْ ذَا الْيَوْمْ بَا تُغْفَرْ جَمِيعُ الذُّنُوبْ",
+          "translation": "Sejak hari ini segala aib akan ditutup oleh Allah, dan sejak hari ini seluruh dosa akan diampuni."
+        },
+        {
+          "id": 14,
+          "shatr_1": "مِنْ بَعْدْ ذَا الْيَوْمْ مَوْلَانَا عَلَيْنَا يَتُوبْ",
+          "shatr_2": "يَغْفِرْ زَلَلْنَا وَيُمْحِي كُلَّ وِزْرٍ وَحُوبْ",
+          "translation": "Sejak hari ini Tuhan kita menerima tobat kita, mengampuni ketergelinciran kita, dan menghapuskan setiap beban dosa serta kesalahan."
+        },
+        {
+          "id": 15,
+          "shatr_1": "وَقْفَهْ تَقَعْ مَا كَمَاهَا فِي بِلَادِ السَّلُوبْ",
+          "shatr_2": "يَحْضُرْ بِهَا الْمُصْطَفَى وَآلُهْ وَأَهْلِ الْغُيُوبْ",
+          "translation": "Suatu persinggahan agung yang tiada taranya di negeri yang penuh rahasia Ilahi, yang dihadiri oleh Nabi Al-Musthafa, keluarganya, serta para wali pilihan."
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
@@ -26,15 +27,50 @@ dotenv.config();
 const PORT = 3000;
 const EDIT_WINDOW_MS = 20 * 60 * 1000;
 
-const SHOLAT_KEYS: SholatKey[] = ['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'];
+const SHOLAT_KEYS: SholatKey[] = [
+  'subuh',
+  'dhuha',
+  'dzuhur',
+  'ashar',
+  'maghrib',
+  'isya',
+  'tahajud',
+];
 const SHOLAT_LABELS: Record<SholatKey, string> = {
   subuh: 'Subuh',
+  dhuha: 'Dhuha',
   dzuhur: 'Dzuhur',
   ashar: 'Ashar',
   maghrib: 'Maghrib',
   isya: 'Isya',
+  tahajud: 'Tahajud',
 };
 const VALID_SHOLAT_STATUSES: Set<string> = new Set(['Jamaah', 'Munfarid']);
+
+const DATA_DIR = path.resolve(process.cwd(), '.data');
+const LOCAL_SECRET_FILE = path.join(DATA_DIR, 'local-secret.key');
+const LOCAL_STORE_FILE = path.join(DATA_DIR, 'mutabaah-store.json');
+
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function loadOrCreateLocalSecret(): string {
+  try {
+    ensureDataDir();
+    if (fs.existsSync(LOCAL_SECRET_FILE)) {
+      const existing = fs.readFileSync(LOCAL_SECRET_FILE, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(LOCAL_SECRET_FILE, generated, { encoding: 'utf8', mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
 
 // ============================================================================
 // SECURITY HELPERS (SCRYPT HASHING & HMAC BEARER SESSION)
@@ -50,7 +86,7 @@ const SESSION_SECRET =
           }`
         )
         .digest('hex')
-    : crypto.randomBytes(32).toString('hex'));
+    : loadOrCreateLocalSecret());
 
 function hashSecret(plain: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -364,13 +400,80 @@ const storeLogs: DailyLogRow[] = [];
 const storeAudits: AuditHistoryItem[] = [];
 const storeSholatWindows = new Map<string, SholatWindowsMap>();
 
+interface LocalStoreSnapshot {
+  claimedRegCodeHash: string | null;
+  admins: StoreAdmin[];
+  santris: StoreSantri[];
+  logs: DailyLogRow[];
+  audits: AuditHistoryItem[];
+  sholatWindows: Record<string, SholatWindowsMap>;
+}
+
+function loadLocalStore() {
+  try {
+    if (!fs.existsSync(LOCAL_STORE_FILE)) return;
+    const raw = fs.readFileSync(LOCAL_STORE_FILE, 'utf8');
+    if (!raw.trim()) return;
+    const parsed = JSON.parse(raw) as Partial<LocalStoreSnapshot>;
+    if (typeof parsed.claimedRegCodeHash === 'string' && parsed.claimedRegCodeHash) {
+      claimedRegCodeHash = parsed.claimedRegCodeHash;
+    }
+    if (Array.isArray(parsed.admins)) {
+      storeAdmins.push(...parsed.admins);
+    }
+    if (Array.isArray(parsed.santris)) {
+      storeSantris.push(...parsed.santris);
+    }
+    if (Array.isArray(parsed.logs)) {
+      storeLogs.push(...parsed.logs);
+    }
+    if (Array.isArray(parsed.audits)) {
+      storeAudits.push(...parsed.audits);
+    }
+    if (parsed.sholatWindows && typeof parsed.sholatWindows === 'object') {
+      for (const [adminId, win] of Object.entries(parsed.sholatWindows)) {
+        storeSholatWindows.set(adminId, normalizeSholatWindows(win));
+      }
+    }
+  } catch (err) {
+    console.warn('Gagal memuat local store:', err);
+  }
+}
+
+function persistLocalStore() {
+  try {
+    ensureDataDir();
+    const sholatWindowsObj: Record<string, SholatWindowsMap> = {};
+    for (const [adminId, win] of storeSholatWindows.entries()) {
+      sholatWindowsObj[adminId] = win;
+    }
+    const snapshot: LocalStoreSnapshot = {
+      claimedRegCodeHash,
+      admins: storeAdmins,
+      santris: storeSantris,
+      logs: storeLogs,
+      audits: storeAudits,
+      sholatWindows: sholatWindowsObj,
+    };
+    const tmpFile = `${LOCAL_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(snapshot), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmpFile, LOCAL_STORE_FILE);
+  } catch (err) {
+    console.warn('Gagal menyimpan local store:', err);
+  }
+}
+
+loadLocalStore();
+
 function cloneDefaultSholatWindows(): SholatWindowsMap {
   return {
     subuh: { ...DEFAULT_SHOLAT_WINDOWS.subuh },
+    dhuha: { ...DEFAULT_SHOLAT_WINDOWS.dhuha },
     dzuhur: { ...DEFAULT_SHOLAT_WINDOWS.dzuhur },
     ashar: { ...DEFAULT_SHOLAT_WINDOWS.ashar },
     maghrib: { ...DEFAULT_SHOLAT_WINDOWS.maghrib },
     isya: { ...DEFAULT_SHOLAT_WINDOWS.isya },
+    tahajud: { ...DEFAULT_SHOLAT_WINDOWS.tahajud },
   };
 }
 
@@ -501,46 +604,90 @@ async function saveAdminSholatWindows(
 
   if (supabaseAdmin) {
     await ensureUstadzahProfile(adminId);
-    try {
-      await supabaseAdmin.from('admin_sholat_settings').upsert(
-        {
-          admin_id: adminId,
-          sholat_windows: normalized,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'admin_id' }
-      );
-    } catch {
-      // Table may not exist yet in older Supabase setups
+    let tableSaved = false;
+    let metaSaved = false;
+
+    const { error: upsertErr } = await supabaseAdmin.from('admin_sholat_settings').upsert(
+      {
+        admin_id: adminId,
+        sholat_windows: normalized,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'admin_id' }
+    );
+    if (!upsertErr) {
+      tableSaved = true;
     }
 
     try {
       const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(adminId);
       const currentMeta = (userRes?.user?.user_metadata || {}) as Record<string, unknown>;
-      await supabaseAdmin.auth.admin.updateUserById(adminId, {
+      const { error: metaErr } = await supabaseAdmin.auth.admin.updateUserById(adminId, {
         user_metadata: {
           ...currentMeta,
           mutabaah_sholat_windows: normalized,
         },
       });
+      if (!metaErr) {
+        metaSaved = true;
+      }
     } catch {
       // Ignore metadata fallback errors
     }
+
+    if (!tableSaved && !metaSaved) {
+      throw new Error('Gagal menyimpan pengaturan jam ke Supabase.');
+    }
+    return normalized;
   }
 
+  persistLocalStore();
   return normalized;
 }
 
-async function getSantriAdminId(santriId: string): Promise<string | null> {
+async function getActiveSantriAdminId(
+  santriId: string
+): Promise<{ active: boolean; adminId: string | null }> {
   if (supabaseAdmin) {
     const { data } = await supabaseAdmin
       .from('santri_accounts')
-      .select('admin_id')
+      .select('admin_id, is_active')
       .eq('id', santriId)
       .maybeSingle();
-    return (data?.admin_id as string | undefined) || null;
+    if (!data || !data.is_active) {
+      return { active: false, adminId: null };
+    }
+    return { active: true, adminId: (data.admin_id as string | undefined) || null };
   }
-  return storeSantris.find((s) => s.id === santriId)?.admin_id || null;
+  const found = storeSantris.find((s) => s.id === santriId && s.is_active);
+  if (!found) {
+    return { active: false, adminId: null };
+  }
+  return { active: true, adminId: found.admin_id || null };
+}
+
+function removeSantriFromLocalStore(santriId: string, adminId: string): boolean {
+  const idx = storeSantris.findIndex((s) => s.id === santriId && s.admin_id === adminId);
+  if (idx >= 0) {
+    storeSantris.splice(idx, 1);
+  }
+  const removedLogIds = new Set<string>();
+  for (let i = storeLogs.length - 1; i >= 0; i -= 1) {
+    if (storeLogs[i].santri_id === santriId) {
+      removedLogIds.add(storeLogs[i].id);
+      storeLogs.splice(i, 1);
+    }
+  }
+  for (let i = storeAudits.length - 1; i >= 0; i -= 1) {
+    if (removedLogIds.has(storeAudits[i].daily_log_id)) {
+      storeAudits.splice(i, 1);
+    }
+  }
+  if (idx >= 0 || removedLogIds.size > 0) {
+    persistLocalStore();
+    return true;
+  }
+  return false;
 }
 
 // ============================================================================
@@ -549,6 +696,12 @@ async function getSantriAdminId(santriId: string): Promise<string | null> {
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
+app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
 
 interface AuthenticatedRequest extends Request {
   auth?: SessionPayload;
@@ -683,6 +836,7 @@ app.post('/api/auth/ustadzah/setup-reg-code', (req: Request, res: Response) => {
     return;
   }
   claimedRegCodeHash = hashSecret(code);
+  persistLocalStore();
   res.json({ ok: true });
 });
 
@@ -823,6 +977,7 @@ app.post('/api/auth/ustadzah/register', async (req: Request, res: Response) => {
       created_at: new Date().toISOString(),
     };
     storeAdmins.push(newAdmin);
+    persistLocalStore();
 
     const token = signSessionToken({ role: 'ustadzah', id: newAdmin.id, nama: newAdmin.nama, email: newAdmin.email });
     setSessionCookie(req, res, token);
@@ -1075,6 +1230,7 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
     const matched = matches[0];
 
     matched.last_login_at = nowIso;
+    persistLocalStore();
     const token = signSessionToken({
       role: 'santri',
       id: matched.id,
@@ -1200,6 +1356,18 @@ app.get('/api/santri/today', requireAuth('santri'), async (req: AuthenticatedReq
     const santriId = req.auth!.id;
 
     if (supabaseAdmin) {
+      const { data: sData } = await supabaseAdmin
+        .from('santri_accounts')
+        .select('admin_id, is_active')
+        .eq('id', santriId)
+        .maybeSingle();
+
+      if (!sData || !sData.is_active) {
+        clearSessionCookie(req, res);
+        res.status(401).json({ error: 'Akun santri tidak aktif atau telah dihapus.' });
+        return;
+      }
+
       const { data: logRow, error } = await supabaseAdmin
         .from('daily_logs')
         .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
@@ -1212,13 +1380,7 @@ app.get('/api/santri/today', requireAuth('santri'), async (req: AuthenticatedReq
         return;
       }
 
-      const { data: sData } = await supabaseAdmin
-        .from('santri_accounts')
-        .select('admin_id')
-        .eq('id', santriId)
-        .single();
-
-      const adminId = sData?.admin_id as string | undefined;
+      const adminId = sData.admin_id as string | undefined;
       const sholatWindows = adminId
         ? await getAdminSholatWindows(adminId)
         : cloneDefaultSholatWindows();
@@ -1234,8 +1396,13 @@ app.get('/api/santri/today', requireAuth('santri'), async (req: AuthenticatedReq
       return;
     }
 
-    const santri = storeSantris.find((s) => s.id === santriId);
-    const sholatWindows = santri?.admin_id
+    const santri = storeSantris.find((s) => s.id === santriId && s.is_active);
+    if (!santri) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: 'Akun santri tidak aktif atau telah dihapus.' });
+      return;
+    }
+    const sholatWindows = santri.admin_id
       ? await getAdminSholatWindows(santri.admin_id)
       : cloneDefaultSholatWindows();
     const logRow = storeLogs.find((l) => l.santri_id === santriId && l.tanggal === wib.tanggal) || null;
@@ -1256,6 +1423,13 @@ app.get('/api/santri/history', requireAuth('santri'), async (req: AuthenticatedR
   try {
     const santriId = req.auth!.id;
     const limit = Math.min(Number(req.query.limit) || 14, 30);
+
+    const santriState = await getActiveSantriAdminId(santriId);
+    if (!santriState.active) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: 'Akun santri tidak aktif atau telah dihapus.' });
+      return;
+    }
 
     if (supabaseAdmin) {
       const { data, error } = await supabaseAdmin
@@ -1290,9 +1464,15 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
     const now = new Date();
     const wib = getWibInfo(now);
 
-    const adminId = await getSantriAdminId(santriId);
-    const sholatWindows = adminId
-      ? await getAdminSholatWindows(adminId)
+    const santriState = await getActiveSantriAdminId(santriId);
+    if (!santriState.active) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: 'Akun santri tidak aktif atau telah dihapus.' });
+      return;
+    }
+
+    const sholatWindows = santriState.adminId
+      ? await getAdminSholatWindows(santriState.adminId)
       : cloneDefaultSholatWindows();
 
     const incomingSholat = (req.body?.sholat_statuses || {}) as Partial<Record<SholatKey, SholatStatus>>;
@@ -1371,6 +1551,7 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
       }
 
       storeLogs.push(newLog);
+      persistLocalStore();
       res.json({ log: newLog, server_now_iso: wib.iso, sholat_windows: sholatWindows });
       return;
     }
@@ -1460,6 +1641,7 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
     for (const a of auditEntries) {
       storeAudits.push({ id: `aud-${crypto.randomUUID().slice(0, 8)}`, ...a });
     }
+    persistLocalStore();
     res.json({ log: updatedLog, server_now_iso: wib.iso, sholat_windows: sholatWindows });
   } catch {
     res.status(500).json({ error: 'Gagal memproses laporan sholat.' });
@@ -1485,7 +1667,7 @@ app.put('/api/ustadzah/sholat-windows', requireAuth('ustadzah'), async (req: Aut
     const sanitized = sanitizeSholatWindowsStrict(req.body?.sholat_windows);
     if (!sanitized) {
       res.status(400).json({
-        error: 'Jadwal tidak valid. Pastikan jam mulai lebih awal daripada batas akhir (00:00 - 23:59 WIB) untuk semua 5 waktu sholat.',
+        error: 'Jadwal tidak valid. Pastikan jam mulai lebih awal daripada batas akhir (00:00 - 23:59 WIB) untuk semua 7 waktu sholat.',
       });
       return;
     }
@@ -2073,6 +2255,7 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
       created_at: nowIso,
     };
     storeSantris.push(newSantri);
+    persistLocalStore();
 
     res.json({
       santri: {
@@ -2216,6 +2399,7 @@ app.patch('/api/ustadzah/santri/:id/toggle-active', requireAuth('ustadzah'), asy
       return;
     }
     found.is_active = isActive;
+    persistLocalStore();
     res.json({ ok: true, is_active: isActive });
   } catch {
     res.status(500).json({ error: 'Gagal mengubah status akun santri.' });
@@ -2228,6 +2412,56 @@ app.delete('/api/ustadzah/santri/:id', requireAuth('ustadzah'), async (req: Auth
     const id = String(req.params.id || '');
 
     if (supabaseAdmin) {
+      const { data: targetSantri, error: findErr } = await supabaseAdmin
+        .from('santri_accounts')
+        .select('id')
+        .eq('id', id)
+        .eq('admin_id', adminId)
+        .maybeSingle();
+
+      if (findErr) {
+        res.status(500).json({ error: 'Gagal memverifikasi akun santri.' });
+        return;
+      }
+      if (!targetSantri) {
+        res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
+        return;
+      }
+
+      const { data: santriLogs, error: fetchLogsErr } = await supabaseAdmin
+        .from('daily_logs')
+        .select('id')
+        .eq('santri_id', id);
+
+      if (fetchLogsErr) {
+        res.status(500).json({ error: 'Gagal memeriksa riwayat laporan santri.' });
+        return;
+      }
+
+      const logIds = (santriLogs || []).map((row) => String(row.id));
+      for (let i = 0; i < logIds.length; i += 100) {
+        const chunk = logIds.slice(i, i + 100);
+        const { error: delAuditErr } = await supabaseAdmin
+          .from('log_audit_history')
+          .delete()
+          .in('daily_log_id', chunk);
+
+        if (delAuditErr) {
+          res.status(500).json({ error: 'Gagal menghapus riwayat edit laporan santri.' });
+          return;
+        }
+      }
+
+      const { error: delLogsErr } = await supabaseAdmin
+        .from('daily_logs')
+        .delete()
+        .eq('santri_id', id);
+
+      if (delLogsErr) {
+        res.status(500).json({ error: 'Gagal menghapus riwayat laporan sholat santri.' });
+        return;
+      }
+
       const { data, error } = await supabaseAdmin
         .from('santri_accounts')
         .delete()
@@ -2244,29 +2478,18 @@ app.delete('/api/ustadzah/santri/:id', requireAuth('ustadzah'), async (req: Auth
         res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
         return;
       }
+
+      removeSantriFromLocalStore(id, adminId);
       res.json({ ok: true, id: data.id });
       return;
     }
 
-    const idx = storeSantris.findIndex((s) => s.id === id && s.admin_id === adminId);
-    if (idx < 0) {
+    const exists = storeSantris.some((s) => s.id === id && s.admin_id === adminId);
+    if (!exists) {
       res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
       return;
     }
-    storeSantris.splice(idx, 1);
-
-    const removedLogIds = new Set<string>();
-    for (let i = storeLogs.length - 1; i >= 0; i -= 1) {
-      if (storeLogs[i].santri_id === id) {
-        removedLogIds.add(storeLogs[i].id);
-        storeLogs.splice(i, 1);
-      }
-    }
-    for (let i = storeAudits.length - 1; i >= 0; i -= 1) {
-      if (removedLogIds.has(storeAudits[i].daily_log_id)) {
-        storeAudits.splice(i, 1);
-      }
-    }
+    removeSantriFromLocalStore(id, adminId);
 
     res.json({ ok: true, id });
   } catch {

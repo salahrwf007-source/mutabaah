@@ -1,4 +1,11 @@
-export type SholatKey = 'subuh' | 'dzuhur' | 'ashar' | 'maghrib' | 'isya';
+export type SholatKey =
+  | 'subuh'
+  | 'dhuha'
+  | 'dzuhur'
+  | 'ashar'
+  | 'maghrib'
+  | 'isya'
+  | 'tahajud';
 
 export type SholatStatus = 'Jamaah' | 'Munfarid';
 
@@ -19,10 +26,12 @@ export type SholatWindowsMap = Record<SholatKey, SholatTimeWindow>;
 
 export const DEFAULT_SHOLAT_WINDOWS: SholatWindowsMap = {
   subuh: { startMinutes: 4 * 60, endMinutes: 10 * 60 },
+  dhuha: { startMinutes: 6 * 60, endMinutes: 11 * 60 + 30 },
   dzuhur: { startMinutes: 11 * 60 + 30, endMinutes: 16 * 60 },
   ashar: { startMinutes: 14 * 60 + 45, endMinutes: 19 * 60 + 30 },
   maghrib: { startMinutes: 17 * 60 + 30, endMinutes: 21 * 60 + 30 },
   isya: { startMinutes: 18 * 60 + 45, endMinutes: 23 * 60 + 59 },
+  tahajud: { startMinutes: 1 * 60, endMinutes: 5 * 60 },
 };
 
 export function formatMinutesToHHMM(totalMinutes: number): string {
@@ -125,10 +134,12 @@ export const SHOLAT_LIST: {
   cutoffMinutes: number;
 }[] = [
   { key: 'subuh', label: 'Subuh', cutoffLabel: '04:00 – 10:00 WIB', cutoffMinutes: 10 * 60 },
+  { key: 'dhuha', label: 'Dhuha', cutoffLabel: '06:00 – 11:30 WIB', cutoffMinutes: 11 * 60 + 30 },
   { key: 'dzuhur', label: 'Dzuhur', cutoffLabel: '11:30 – 16:00 WIB', cutoffMinutes: 16 * 60 },
   { key: 'ashar', label: 'Ashar', cutoffLabel: '14:45 – 19:30 WIB', cutoffMinutes: 19 * 60 + 30 },
   { key: 'maghrib', label: 'Maghrib', cutoffLabel: '17:30 – 21:30 WIB', cutoffMinutes: 21 * 60 + 30 },
   { key: 'isya', label: 'Isya', cutoffLabel: '18:45 – 23:59 WIB', cutoffMinutes: 23 * 60 + 59 },
+  { key: 'tahajud', label: 'Tahajud', cutoffLabel: '01:00 – 05:00 WIB', cutoffMinutes: 5 * 60 },
 ];
 
 export const SHOLAT_STATUS_OPTIONS: SholatStatus[] = ['Jamaah', 'Munfarid'];

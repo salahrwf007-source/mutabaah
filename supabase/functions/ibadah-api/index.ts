@@ -11,10 +11,12 @@ const corsHeaders = {
 
 const SHOLAT_CUTOFFS: Record<string, { hour: number; minute: number }> = {
   subuh: { hour: 10, minute: 0 },
+  dhuha: { hour: 11, minute: 30 },
   dzuhur: { hour: 16, minute: 0 },
   ashar: { hour: 19, minute: 30 },
   maghrib: { hour: 21, minute: 30 },
   isya: { hour: 23, minute: 59 },
+  tahajud: { hour: 5, minute: 0 },
 };
 
 function getWibParts(date = new Date()) {

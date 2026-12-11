@@ -36,13 +36,23 @@ export async function apiRequest<T>(
   }
 
   const res = await fetch(url, {
+    cache: 'no-store',
     ...options,
     credentials: 'include',
     headers,
   });
-  const data = await res.json().catch(() => ({}));
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    if (!res.ok) {
+      throw new ApiError(`Permintaan gagal (${res.status})`, res.status);
+    }
+    throw new ApiError('Respons server tidak valid.', res.status);
+  }
   if (!res.ok) {
-    throw new ApiError(data.error || `Permintaan gagal (${res.status})`, res.status);
+    const errMsg = typeof data.error === 'string' ? data.error : `Permintaan gagal (${res.status})`;
+    throw new ApiError(errMsg, res.status);
   }
   return data as T;
 }
@@ -306,6 +316,90 @@ export async function deleteSantriAccount(
     },
     token
   );
+}
+
+export function purgeAdminReportCaches(adminUserId?: string, removedSantriId?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (removedSantriId) {
+      window.localStorage.removeItem(`mutabaah_santri_cache_${removedSantriId}`);
+    }
+    const logsPrefix = adminUserId
+      ? `mutabaah_admin_logs_${adminUserId}_`
+      : 'mutabaah_admin_logs_';
+    const monthPrefix = adminUserId
+      ? `mutabaah_admin_month_${adminUserId}_`
+      : 'mutabaah_admin_month_';
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith(logsPrefix) || k.startsWith(monthPrefix)) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      window.localStorage.removeItem(k);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function pruneAdminReportCachesByActiveSantri(
+  adminUserId: string,
+  activeSantriIds: Set<string>,
+  preserveMonthKey?: string
+): void {
+  if (typeof window === 'undefined' || !adminUserId) return;
+  try {
+    const logsPrefix = `mutabaah_admin_logs_${adminUserId}_`;
+    const monthPrefix = `mutabaah_admin_month_${adminUserId}_`;
+    const logKeysToRemove: string[] = [];
+    let prunedAny = false;
+
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k || !k.startsWith(logsPrefix)) continue;
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw) as {
+          data?: { items?: Array<{ santri_id?: string }> };
+        };
+        const items = parsed?.data?.items;
+        if (!Array.isArray(items)) continue;
+        const hasStaleSantri = items.some(
+          (item) => typeof item?.santri_id === 'string' && !activeSantriIds.has(item.santri_id)
+        );
+        if (hasStaleSantri) {
+          logKeysToRemove.push(k);
+          prunedAny = true;
+        }
+      } catch {
+        logKeysToRemove.push(k);
+      }
+    }
+
+    for (const k of logKeysToRemove) {
+      window.localStorage.removeItem(k);
+    }
+
+    if (prunedAny) {
+      const monthKeysToRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(monthPrefix) && k !== preserveMonthKey) {
+          monthKeysToRemove.push(k);
+        }
+      }
+      for (const k of monthKeysToRemove) {
+        window.localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
 }
 
 function escapeCsvCell(val: string | number | boolean | null | undefined): string {

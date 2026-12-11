@@ -221,3 +221,19 @@ CREATE POLICY "ustadzah_manage_own_sholat_settings"
   ON public.admin_sholat_settings FOR ALL
   USING (admin_id = auth.uid())
   WITH CHECK (admin_id = auth.uid());
+
+-- ============================================================================
+-- GRANTS UNTUK SERVICE_ROLE & AUTHENTICATED
+-- ============================================================================
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres, service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role;
+GRANT ALL PRIVILEGES ON ALL ROUTINES IN SCHEMA public TO postgres, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.ustadzah_accounts,
+  public.santri_accounts,
+  public.daily_logs,
+  public.log_audit_history,
+  public.admin_sholat_settings
+TO authenticated;
+

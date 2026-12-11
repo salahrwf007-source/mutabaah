@@ -1,0 +1,330 @@
+{
+  "id": "qasidah_haddad_nafhah",
+  "title_ar": "النَّفْحَةُ الْعَنْبَرِيَّةُ فِي السَّاعَةِ السَّحَرِيَّةِ",
+  "title_latin": "An-Nafhatul 'Anbariyyah",
+  "author_ar": "لِلْإِمَامِ عَبْدِ اللهِ بْنِ عَلَوِيٍّ الْحَدَّادِ (ت ١١٣٢هـ)",
+  "author_latin": "Al-Imam Abdullah bin Alawi Al-Haddad (w. 1132 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "يَا عَالِمَ السِّرِّ مِنَّا",
+          "shatr_2": "لَا تَهْتِكِ السِّتْرَ عَنَّا (ثَلَاثًا)",
+          "repeat_count": 3,
+          "translation": "Wahai Dzat Yang Maha Mengetahui rahasia kami, janganlah Engkau singkap tirai aib kami (3×)."
+        },
+        {
+          "id": 2,
+          "shatr_1": "وَعَافِنَا وَاعْفُ عَنَّا",
+          "shatr_2": "وَكُنْ لَنَا حَيْثُ كُنَّا (ثَلَاثًا)",
+          "repeat_count": 3,
+          "translation": "Berilah kami keselamatan dan ampunilah kami, serta jadilah Penolong kami di mana pun kami berada (3×)."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 3,
+          "shatr_1": "يَا رَبِّ يَا عَالِمَ الْحَالِ",
+          "shatr_2": "إِلَيْكَ وَجَّهْتُ الْآمَالْ",
+          "translation": "Wahai Tuhanku, Yang Maha Mengetahui segala keadaan, kepada-Mu kuhadapkan seluruh harapan."
+        },
+        {
+          "id": 4,
+          "shatr_1": "فَامْنُنْ عَلَيْنَا بِالْإِقْبَالِ",
+          "shatr_2": "وَكُنْ لَنَا وَأَصْلِحِ الْبَالْ",
+          "translation": "Anugerahkanlah kepada kami sambutan kasih-Mu, jadilah Penolong kami dan perbaikilah keadaan hati kami."
+        },
+        {
+          "id": 5,
+          "shatr_1": "يَا رَبِّ يَا رَبَّ الْأَرْبَابِ",
+          "shatr_2": "عَبْدُكَ فَقِيرُكَ عَلَى الْبَابْ",
+          "translation": "Wahai Tuhanku, Tuhan sekalian penguasa, hamba-Mu yang fakir ini berdiri mengetuk di depan pintu-Mu."
+        },
+        {
+          "id": 6,
+          "shatr_1": "أَتَى وَقَدْ بَتَّ الْأَسْبَابْ",
+          "shatr_2": "مُسْتَدْرِكًا بَعْدَ مَا مَالْ",
+          "translation": "Ia datang setelah memutus ketergantungan pada segala sebab makhluk, berusaha mengejar ampunan setelah sempat menyimpang."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 7,
+          "shatr_1": "يَا وَاسِعَ الْجُودِ جُودُكَ",
+          "shatr_2": "الْخَيْرُ خَيْرُكَ وَعِنْدَكَ",
+          "translation": "Wahai Dzat Yang Maha Luas kedermawanan-Nya, segala kebaikan adalah milik-Mu dan berada di sisi-Mu."
+        },
+        {
+          "id": 8,
+          "shatr_1": "فَوْقَ الَّذِي رَامَ عَبْدُكَ",
+          "shatr_2": "فَادْرِكْ بِرَحْمَتِكَ فِي الْحَالْ",
+          "translation": "Pemberian-Mu melampaui apa yang diharapkan hamba-Mu, maka tolonglah kami dengan rahmat-Mu saat ini juga."
+        },
+        {
+          "id": 9,
+          "shatr_1": "يَا مُوجِدَ الْخَلْقِ طُرًّا",
+          "shatr_2": "وَمُوَسِّعَ الْكُلِّ بِرًّا",
+          "translation": "Wahai Pencipta seluruh makhluk tanpa terkecuali, dan Yang melimpahkan kebaikan secara luas kepada semuanya."
+        },
+        {
+          "id": 10,
+          "shatr_1": "أَسْأَلُكَ إِسْبَالَ سِتْرًا",
+          "shatr_2": "عَلَى الْقَبَايِحِ وَالْأَخْطَالْ",
+          "translation": "Aku memohon kepada-Mu agar Engkau ulurkan tirai penutup atas segala keburukan dan kesalahan kami."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 11,
+          "shatr_1": "يَا مَنْ يَرَى سِرَّ قَلْبِي",
+          "shatr_2": "حَسْبِي اطِّلَاعُكَ حَسْبِي",
+          "translation": "Wahai Dzat Yang melihat isi rahasia hatiku, cukuplah pengawasan-Mu bagiku, cukuplah itu bagiku."
+        },
+        {
+          "id": 12,
+          "shatr_1": "فَامْحُ بِعَفْوِكَ ذَنْبِي",
+          "shatr_2": "وَأَصْلِحْ قُصُودِي وَالْأَعْمَالْ",
+          "translation": "Hapuskanlah dosaku dengan ampunan-Mu, serta perbaikilah niat-niat dan seluruh amal perbuatanku."
+        },
+        {
+          "id": 13,
+          "shatr_1": "رَبِّي عَلَيْكَ اعْتِمَادِي",
+          "shatr_2": "كَمَا إِلَيْكَ اسْتِنَادِي",
+          "translation": "Tuhanku, hanya kepada-Mu aku bertumpu, sebagaimana hanya kepada-Mu aku bersandar."
+        },
+        {
+          "id": 14,
+          "shatr_1": "صِدْقًا وَأَقْصَى مُرَادِي",
+          "shatr_2": "رِضَاؤُكَ الدَّائِمُ الْحَالْ",
+          "translation": "Dengan tulus, dan puncak tujuanku adalah meraih keridhaan-Mu yang kekal sepanjang waktu."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "baits": [
+        {
+          "id": 15,
+          "shatr_1": "يَا رَبِّ يَا رَبِّ إِنِّي",
+          "shatr_2": "أَسْأَلُكَ الْعَفْوَ عَنِّي",
+          "translation": "Wahai Tuhanku, wahai Tuhanku, sesungguhnya aku memohon ampunan dari-Mu untuk diriku."
+        },
+        {
+          "id": 16,
+          "shatr_1": "وَلَمْ يَخِبْ فِيكَ ظَنِّي",
+          "shatr_2": "يَا مَالِكَ الْمُلْكِ يَا وَالْ",
+          "translation": "Dan tidak akan pernah kecewa prasangka baikku kepada-Mu, wahai Pemilik kerajaan semesta, wahai Yang Maha Mengatur."
+        },
+        {
+          "id": 17,
+          "shatr_1": "أَشْكُو إِلَيْكَ وَأَبْكِي",
+          "shatr_2": "مِنْ شُؤْمِ ظُلْمِي وَإِفْكِي",
+          "translation": "Aku mengadu kepada-Mu sambil menangis, karena buruknya kezalimanku dan kebohonganku."
+        },
+        {
+          "id": 18,
+          "shatr_1": "وَسُوءِ فِعْلِي وَتَرْكِي",
+          "shatr_2": "وَشَهْوَةِ الْقِيلِ وَالْقَالْ",
+          "translation": "Serta buruknya perbuatanku dan kelalaianku dalam kewajiban, serta gemarnya lisan dalam gunjingan sia-sia."
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "baits": [
+        {
+          "id": 19,
+          "shatr_1": "وَحُبِّ دُنْيَا ذَمِيمَهْ",
+          "shatr_2": "مِنْ كُلِّ خَيْرٍ عَقِيمَهْ",
+          "translation": "Juga kecintaan pada dunia yang tercela, yang gersang dari segala kebaikan sejati."
+        },
+        {
+          "id": 20,
+          "shatr_1": "فِيهَا الْبَلَايَا مُقِيمَهْ",
+          "shatr_2": "وَحَشْوُهَا آفَاتٌ وَاشْغَالْ",
+          "translation": "Di dalamnya menetap berbagai cobaan, dan isinya penuh dengan bencana serta kesibukan yang melalaikan."
+        },
+        {
+          "id": 21,
+          "shatr_1": "يَا وَيْحَ نَفْسِي الْغَوِيَّهْ",
+          "shatr_2": "عَنِ السَّبِيلِ السَّوِيَّهْ",
+          "translation": "Alangkah celakanya jiwaku yang tersesat menjauh dari jalan yang lurus."
+        },
+        {
+          "id": 22,
+          "shatr_1": "أَضْحَتْ تُرَوِّجُ عَلَيَّهْ",
+          "shatr_2": "وَقَصْدُهَا الْجَاهُ وَالْمَالْ",
+          "translation": "Ia terus menipu dan memperdayaku, sementara tujuannya hanyalah kedudukan dan harta."
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "baits": [
+        {
+          "id": 23,
+          "shatr_1": "يَا رَبِّ قَدْ غَلَبَتْنِي",
+          "shatr_2": "وَبِالْأَمَانِي سَبَتْنِي",
+          "translation": "Wahai Tuhanku, sungguh hawa nafsuku telah mengalahkanku, dan menawanku dengan angan-angan kosong."
+        },
+        {
+          "id": 24,
+          "shatr_1": "وَفِي الْحُظُوظِ كَبَتْنِي",
+          "shatr_2": "وَقَيَّدَتْنِي بِالْإِكْبَالْ",
+          "translation": "Ia menjatuhkanku dalam kesenangan duniawi, dan membelengguku dengan rantai kelalaian."
+        },
+        {
+          "id": 25,
+          "shatr_1": "قَدِ اسْتَعَنْتُكَ رَبِّي",
+          "shatr_2": "عَلَى مُدَاوَاةِ قَلْبِي",
+          "translation": "Sungguh aku memohon pertolongan-Mu wahai Tuhanku, untuk mengobati penyakit hatiku."
+        },
+        {
+          "id": 26,
+          "shatr_1": "وَحُلَّ عُقْدَةَ كَرْبِي",
+          "shatr_2": "فَانْظُرْ إِلَى الْغَمِّ يَنْجَالْ",
+          "translation": "Lepaskanlah ikatan kesedihanku, pandanglah aku dengan rahmat-Mu agar duka ini segera sirna."
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "baits": [
+        {
+          "id": 27,
+          "shatr_1": "يَا رَبِّ يَا خَيْرَ كَافِي",
+          "shatr_2": "أَحْلِلْ عَلَيْنَا الْعَوَافِي",
+          "translation": "Wahai Tuhanku, sebaik-baik Dzat Yang Mencukupi, turunkanlah atas kami segala keselamatan dan kesehatan."
+        },
+        {
+          "id": 28,
+          "shatr_1": "فَلَيْسَ شَيْءٌ ثَمَّ خَافِي",
+          "shatr_2": "عَلَيْكَ تَفْصِيلٌ وَاجْمَالْ",
+          "translation": "Sebab tiada satu pun yang tersembunyi bagi-Mu, baik yang terperinci maupun yang menyeluruh."
+        },
+        {
+          "id": 29,
+          "shatr_1": "يَا رَبِّ عَبْدُكَ بِبَابِكَ",
+          "shatr_2": "يَخْشَى أَلِيمَ عَذَابِكَ",
+          "translation": "Wahai Tuhanku, hamba-Mu berdiri di pintu-Mu, takut akan pedihnya siksa-Mu."
+        },
+        {
+          "id": 30,
+          "shatr_1": "وَيَرْتَجِي لِثَوَابِكَ",
+          "shatr_2": "وَغَيْثُ رَحْمَتِكَ هَطَّالْ",
+          "translation": "Ia sangat mengharapkan pahala-Mu, sementara hujan rahmat-Mu senantiasa tercurah lebat."
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "baits": [
+        {
+          "id": 31,
+          "shatr_1": "وَقَدْ أَتَاكَ بِعُذْرِهِ",
+          "shatr_2": "وَبِانْكِسَارِهِ وَفَقْرِهِ",
+          "translation": "Sungguh ia datang kepada-Mu membawa permohonan uzurnya, dengan hati yang hancur dan penuh kefakiran."
+        },
+        {
+          "id": 32,
+          "shatr_1": "فَاهْزِمْ بِيُسْرِكَ عُسْرَهُ",
+          "shatr_2": "بِمَحْضِ جُودِكَ وَالْأَفْضَالْ",
+          "translation": "Maka kalahkanlah kesulitannya dengan kemudahan dari-Mu, semata-mata karena kemurahan dan karunia-Mu."
+        },
+        {
+          "id": 33,
+          "shatr_1": "وَامْنُنْ عَلَيْهِ بِتَوْبَهْ",
+          "shatr_2": "تَغْسِلُهُ مِنْ كُلِّ حَوْبَهْ",
+          "translation": "Anugerahkanlah kepadanya tobat nasuha yang membasuhnya bersih dari segala dosa."
+        },
+        {
+          "id": 34,
+          "shatr_1": "وَاعْصِمْهُ مِنْ شَرِّ أَوْبَهْ",
+          "shatr_2": "لِكُلِّ مَا عَنْهُ قَدْ حَالْ",
+          "translation": "Dan jagalah ia dari keburukan kembali terjerumus kepada segala maksiat yang telah ia tinggalkan."
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "baits": [
+        {
+          "id": 35,
+          "shatr_1": "فَأَنْتَ مَوْلَى الْمَوَالِي",
+          "shatr_2": "الْمُنْفَرِدُ بِالْكَمَالِ",
+          "translation": "Engkaulah Pemimpin dari segala pemimpin, Yang Maha Tunggal dalam segala kesempurnaan."
+        },
+        {
+          "id": 36,
+          "shatr_1": "وَبِالْعُلَا وَالتَّعَالِي",
+          "shatr_2": "عَلَوْتَ عَنْ ضَرْبِ الْأَمْثَالْ",
+          "translation": "Dengan keluhuran dan keagungan-Mu, Engkau Maha Tinggi jauh dari segala penyerupaan."
+        },
+        {
+          "id": 37,
+          "shatr_1": "جُودُكْ وَفَضْلُكْ وَبِرُّكْ",
+          "shatr_2": "يُرْجَى وَبَطْشُكْ وَقَهْرُكْ",
+          "translation": "Kemurahan, karunia, dan kebaikan-Mu selalu diharapkan; sedang siksa dan keperkasaan-Mu selalu ditakuti."
+        },
+        {
+          "id": 38,
+          "shatr_1": "يُخْشَى وَذِكْرُكْ وَشُكْرُكْ",
+          "shatr_2": "لَازِمْ وَحَمْدُكْ وَالْإِجْلَالْ",
+          "translation": "Mengingat-Mu, bersyukur, memuji-Mu, dan mengagungkan-Mu adalah kewajiban yang tak terpisahkan."
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "baits": [
+        {
+          "id": 39,
+          "shatr_1": "يَا رَبِّ أَنْتَ نَصِيرِي",
+          "shatr_2": "فَلَقِّنِي كُلَّ خَيْرِ",
+          "translation": "Wahai Tuhanku, Engkaulah Penolongku, maka bimbinglah aku kepada setiap kebaikan."
+        },
+        {
+          "id": 40,
+          "shatr_1": "وَاجْعَلْ جِنَانَكَ مَصِيرِي",
+          "shatr_2": "وَاخْتِمْ بِالْإِيمَانِ الْآجَالْ",
+          "translation": "Jadikanlah surga-Mu tempat kembaliku, dan akhirilah ajal kami dalam keadaan beriman."
+        },
+        {
+          "id": 41,
+          "shatr_1": "وَصَلِّ فِي كُلِّ حَالَهْ",
+          "shatr_2": "عَلَى مُزِيلِ الضَّلَالَهْ",
+          "translation": "Limpahkanlah shalawat di setiap keadaan kepada penghapus kesesatan,"
+        },
+        {
+          "id": 42,
+          "shatr_1": "مَنْ كَلَّمَتْهُ الْغَزَالَهْ",
+          "shatr_2": "مُحَمَّدٍ الْهَادِي الدَّالْ",
+          "translation": "Beliau yang pernah diajak berbicara oleh seekor kijang, yaitu Nabi Muhammad sang pemberi petunjuk."
+        },
+        {
+          "id": 43,
+          "shatr_1": "وَالْحَمْدُ لِلَّهِ شُكْرًا",
+          "shatr_2": "عَلَى نِعَمٍ مِنْهُ تَتْرَى",
+          "translation": "Segala puji bagi Allah sebagai tanda syukur atas nikmat-nikmat-Nya yang datang silih berganti."
+        },
+        {
+          "id": 44,
+          "shatr_1": "نَحْمَدُهُ سِرًّا وَجَهْرًا",
+          "shatr_2": "وَبِالْغَدَايَا وَالْآصَالْ",
+          "translation": "Kami memuji-Nya secara sembunyi maupun terang-terangan, di waktu pagi maupun petang."
+        }
+      ]
+    }
+  ]
+}

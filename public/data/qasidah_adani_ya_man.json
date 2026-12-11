@@ -1,0 +1,147 @@
+{
+  "id": "qasidah_adani_ya_man",
+  "title_ar": "يَا مَنْ عَوَّدُونَا الْوَفَا",
+  "title_latin": "Ya Man 'Awwadunal Wafa",
+  "author_ar": "لِلْحَبِيبِ أَبِي بَكْرٍ بْنِ عَبْدِ اللهِ الْعَيْدَرُوسِ الْعَدَنِي (ت ٩١٤هـ)",
+  "author_latin": "Al-Habib Abu Bakar bin Abdullah Al-Idrus Al-Adani (w. 914 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "يَا مَنْ عَوَّدُونَا الْوَفَا",
+          "shatr_2": "أَنْتُمْ حَسْبُنَا وَكَفَى",
+          "translation": "Wahai para kekasih Allah yang membiasakan kesetiaan kepada kami, kalianlah sandaran kami yang telah mencukupi."
+        },
+        {
+          "id": 2,
+          "shatr_1": "يَا أَهْلَ الْمَعْرُوفِ",
+          "shatr_2": "وَالصَّفْحِ الْمَأْلُوفِ",
+          "translation": "Wahai pemilik kebaikan dan kelapangan maaf yang telah menjadi kebiasaan mulia."
+        },
+        {
+          "id": 3,
+          "shatr_1": "عَبْدٌ بِالذُّنُوبِ اعْتَرَفْ",
+          "shatr_2": "عَفَا اللهُ عَمَّا سَلَفْ",
+          "translation": "Seorang hamba datang mengakui dosa-dosanya; semoga Allah mengampuni segala kesalahan yang telah berlalu."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 4,
+          "shatr_1": "عَبْدٌ عَنْكُمُو لَمْ يَحُلْ",
+          "shatr_2": "وَمِنْ صَدِّكُمْ قَدْ نَحُلْ",
+          "translation": "Seorang hamba yang hatinya tak pernah berpaling dari kalian, hingga tubuh dan jiwanya merana karena merasa dijauhi."
+        },
+        {
+          "id": 5,
+          "shatr_1": "وَاصِلُوا الْمَهْجُورْ",
+          "shatr_2": "وَاجْبُرُوا الْمَكْسُورْ",
+          "translation": "Sambunglah kembali orang yang terasing ini dan perbaikilah hati yang remuk redam."
+        },
+        {
+          "id": 6,
+          "shatr_1": "وَارْحَمُوا شَدِيدَ الْأَسَفْ",
+          "shatr_2": "عَفَا اللهُ عَمَّا سَلَفْ",
+          "translation": "Kasihanilah hamba yang amat menyesal atas kekhilafannya; semoga Allah mengampuni segala yang telah lalu."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 7,
+          "shatr_1": "مَا لِي غَيْرَ إِحْسَانِكُمْ",
+          "shatr_2": "فَمُنُّوْا بِغُفْرَانِكُمْ",
+          "translation": "Tiada yang kumiliki selain kebaikan budi kalian, maka limpahkanlah maaf dan keluasan jiwa kalian."
+        },
+        {
+          "id": 8,
+          "shatr_1": "لِلْعَبْدِ الْجَانِي",
+          "shatr_2": "جَمِّ الْعِصْيَانِ",
+          "translation": "Bagi hamba yang banyak berbuat salah dan bergelimang dalam kemaksiatan."
+        },
+        {
+          "id": 9,
+          "shatr_1": "عَلَى بَابِكُمْ قَدْ وَقَفْ",
+          "shatr_2": "عَفَا اللهُ عَمَّا سَلَفْ",
+          "translation": "Yang kini berdiri mengetuk di depan pintu kemurahan kalian; semoga Allah mengampuni segala yang telah lalu."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 10,
+          "shatr_1": "مَنْ لِي غَيْرُكُمْ أَرْتَجِي",
+          "shatr_2": "وَإِلَى بَابِ مَنْ أَلْتَجِي",
+          "translation": "Siapa lagi tempatku berharap selain kalian, dan ke pintu siapa lagi aku dapat berlindung?"
+        },
+        {
+          "id": 11,
+          "shatr_1": "مَا لِفَاقَتِي",
+          "shatr_2": "إِلَّا سَادَتِي",
+          "translation": "Tiada penopang bagi kefakiranku selain para pemukaku yang mulia."
+        },
+        {
+          "id": 12,
+          "shatr_1": "مَا لِي عَنْكُمُو مُنْصَرَفْ",
+          "shatr_2": "عَفَا اللهُ عَمَّا سَلَفْ",
+          "translation": "Tiada tempat berpaling bagiku selain menuju kalian; semoga Allah mengampuni segala yang telah lalu."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "baits": [
+        {
+          "id": 13,
+          "shatr_1": "تُرَى هَلْ يَزُولُ الْجَفَا ؟",
+          "shatr_2": "وَمِنْكُمْ نَنَالُ الْوَفَا",
+          "translation": "Akankah keterasingan ini segera sirna sehingga kami meraih kesetiaan kasih dari kalian?"
+        },
+        {
+          "id": 14,
+          "shatr_1": "كُونُوا لِي أَنْتُمْ",
+          "shatr_2": "كَمَا قَدْ كُنْتُمْ",
+          "translation": "Jadilah kalian penolong bagiku sebagaimana kebaikan kalian di masa-masa yang lalu."
+        },
+        {
+          "id": 15,
+          "shatr_1": "قُولُوا (عَبْدَنَا لَا تَخَفْ",
+          "shatr_2": "عَفَا اللهُ عَمَّا سَلَفْ)",
+          "translation": "Ucapkanlah kepadaku: 'Wahai hamba kami janganlah engkau takut, Allah telah memaafkan segala yang telah lalu.'"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "baits": [
+        {
+          "id": 16,
+          "shatr_1": "عُودِي يَا لَيَالِي الرِّضَا",
+          "shatr_2": "بِالْأُنْسِ الَّذِي قَدْ مَضَى",
+          "translation": "Kembalilah wahai malam-malam keridhaan bersama kehangatan keakraban yang dahulu pernah kurasakan."
+        },
+        {
+          "id": 17,
+          "shatr_1": "قَدْ رَضِيَ الْمَحْبُوبْ",
+          "shatr_2": "وَنِلْنَا الْمَطْلُوبْ",
+          "translation": "Sungguh Sang Kekasih telah meridhai dan kami pun telah meraih segala yang dicita-citakan."
+        },
+        {
+          "id": 18,
+          "shatr_1": "وَنَادَى مُنَادِي الشَّرَفْ",
+          "shatr_2": "عَفَا اللهُ عَمَّا سَلَفْ",
+          "translation": "Dan penyeru kemuliaan pun berseru mengabarkan: 'Allah telah mengampuni segala yang telah berlalu.'"
+        }
+      ]
+    }
+  ]
+}

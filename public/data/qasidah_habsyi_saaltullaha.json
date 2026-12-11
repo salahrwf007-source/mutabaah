@@ -1,0 +1,175 @@
+{
+  "id": "qasidah_habsyi_saaltullaha",
+  "title_ar": "سَأَلْتُ اللهَ بَارِينَا",
+  "title_latin": "Sa'altullaha Barina",
+  "author_ar": "لِلحَبِيبِ عَلِيِّ بْنِ مُحَمَّدِ الحَبَشِي (ت ١٣٣٣هـ)",
+  "author_latin": "Al-Habib Ali bin Muhammad Al-Habsyi (w. 1333 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "is_reff": true,
+          "repeat_count": 3,
+          "shatr_1": "اللهُ اللهُ اللهُ اللهُ (ثَلَاثًا)",
+          "shatr_2": "رَبِّي وَاجْعَلْنَا مِنَ الْأَخْيَارْ",
+          "translation": "Allah, Allah, Allah, Allah (3 kali), wahai Tuhanku jadikanlah kami termasuk golongan orang-orang pilihan yang baik."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 2,
+          "shatr_1": "سَأَلْتُ اللهَ بَارِينَا",
+          "shatr_2": "يُبَلِّغْنَا أَمَانِينَا",
+          "shatr_3": "وَيُذْهِبْ مِنَّنَا الْأَكْدَارْ",
+          "translation": "Aku memohon kepada Allah Sang Pencipta kita agar Dia menyampaikan segala cita-cita kita dan melenyapkan kekeruhan hati dari diri kita."
+        },
+        {
+          "id": 3,
+          "shatr_1": "وَيُحْيِنَا عَلَى التَّقْوَى",
+          "shatr_2": "بِلَا مِحْنَهْ وَلَا بَلْوَى",
+          "shatr_3": "بِجَاهِ الْمُصْطَفَى الْمُخْتَارْ",
+          "translation": "Dan menghidupkan kita di atas ketakwaan tanpa cobaan berat maupun malapetaka, dengan berkah Nabi Al-Musthafa pilihan."
+        },
+        {
+          "id": 4,
+          "shatr_1": "نُشَاهِدْ حُسْنَ مَنْ نَهْوَى",
+          "shatr_2": "وَتَدْنُو مِنَّنَا عَلْوَى",
+          "shatr_3": "نُشَاهِدْهَا بِهَذَا الدَّارْ",
+          "translation": "Agar kita menyaksikan keindahan sosok yang kita cintai, dan derajat luhur mendekat kepada kita hingga dapat kita saksikan di alam dunia ini."
+        },
+        {
+          "id": 5,
+          "shatr_1": "وَمَا عَلْوَى سِوَى ذَاتِي",
+          "shatr_2": "وَأَوْصَافِي وَحَالَاتِي",
+          "shatr_3": "وَمِنْهَا دَارَتِ الْأَدْوَارْ",
+          "translation": "Tiadalah hakikat Alwa itu selain cerminan jati diriku, sifat-sifatku, dan keadaanku yang darinya berputar segala peredaran ruhani."
+        },
+        {
+          "id": 6,
+          "shatr_1": "حَضَرْنَا عِنْدَمَا غِبْنَا",
+          "shatr_2": "وَظُلْنَا عِنْدَمَا طِبْنَا",
+          "shatr_3": "وَنِلْنَا غَايَةَ الْأَوْطَارْ",
+          "translation": "Kami hadir dengan hati tatkala fana dari selain-Nya, kami dinaungi rahmat saat jiwa menjadi suci, dan kami meraih puncak segala hajat."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 7,
+          "shatr_1": "دَوَاعِي الْحَقِّ تَدْعُونَا",
+          "shatr_2": "وَحَادِي الْقُرْبِ يَحْدُونَا",
+          "shatr_3": "وَيُزْعِجْنَا حَنِينُ الطَّارْ",
+          "translation": "Seruan Al-Haqq memanggil kita, penuntun kedekatan kepada Allah mengiringi langkah kita, dan rindu pun tergugah oleh tabuhan rebana."
+        },
+        {
+          "id": 8,
+          "shatr_1": "عَلَى الْآثَارْ قَدْ سِرْنَا",
+          "shatr_2": "وَمَا دَارُوا بِهِ دُرْنَا",
+          "shatr_3": "نُتَابِعْهُمْ عَلَى الْآثَارْ",
+          "translation": "Di atas jejak para salaf saleh kami berjalan, mengitari haluan yang mereka tempuh sambil terus mengikuti langkah mereka."
+        },
+        {
+          "id": 9,
+          "shatr_1": "وَمِنْ قُطْبِ الْمَلَا الْعَطَّاسْ",
+          "shatr_2": "أَبِي بَكْرٍ أَخَذْتُ الْكَأْسْ",
+          "shatr_3": "وَلَاحَتْ لِي بِهِ الْأَسْرَارْ",
+          "translation": "Dan dari Quthbul Mala Al-Habib Abu Bakar Al-Atthas aku meneguk cawan makrifat, sehingga tampak bagiku rahasia-rahasia Ilahi melalui beliau."
+        },
+        {
+          "id": 10,
+          "shatr_1": "إِمَامُ الْقَوْمْ سَاقِيهِمْ",
+          "shatr_2": "وَجَامِعْ كُلَّ مَا فِيهِمْ",
+          "shatr_3": "عَلَى مِنْهَاجِهِمْ قَدْ سَارْ",
+          "translation": "Beliaulah pemimpin kaum arifin dan penuang minuman ruhani mereka, penghimpun seluruh keutamaan mereka yang berjalan di atas manhaj para salaf."
+        },
+        {
+          "id": 11,
+          "shatr_1": "رَقَى فِي مُرْتَقَى التَّمْكِينْ",
+          "shatr_2": "مَرَاقِي مَا لَهَا تَعْيِينْ",
+          "shatr_3": "وَمِنْهَا حَارَتِ الْأَفْكَارْ",
+          "translation": "Beliau mendaki maqam tamkin yang kokoh pada tangga-tangga kemuliaan yang tak terlukiskan hingga membuat akal pikiran terpukau."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 12,
+          "shatr_1": "وَلُهْ فِي الْمَعْرِفَهْ أَعْلَامْ",
+          "shatr_2": "بِهَا قَدْ نَالَ مَا قَدْ رَامْ",
+          "shatr_3": "مِنَ التَّخْصِيصْ وَالْأَنْوَارْ",
+          "translation": "Beliau memiliki panji-panji agung dalam ilmu makrifat yang dengannya beliau meraih pengkhususan karunia dan cahaya Ilahi."
+        },
+        {
+          "id": 13,
+          "shatr_1": "وَلُهْ حَضْرَهْ عَلَيْهَا نُورْ",
+          "shatr_2": "وَذِكْرُهْ قَدْ مَلَا الْمَعْمُورْ",
+          "shatr_3": "فَفَشَى فِي سَائِرِ الْأَقْطَارْ",
+          "translation": "Majelis beliau diliputi cahaya dan sebutan harum namanya telah memenuhi seluruh penjuru negeri."
+        },
+        {
+          "id": 14,
+          "shatr_1": "مُرِيدُهْ نَالَ مَا يَرْجُوهْ",
+          "shatr_2": "يُجِيبُهْ عِنْدَمَا يَدْعُوهْ",
+          "shatr_3": "وَرُوحُهْ عِنْدَنَا دَوَّارْ",
+          "translation": "Murid yang tulus mencintainya meraih apa yang diharapkannya, beliau menyambut saat diseru, dan ruhaniah beliau senantiasa hadir menaungi kami."
+        },
+        {
+          "id": 15,
+          "shatr_1": "مَقَامُهْ فِي التُّقَى عَالِي",
+          "shatr_2": "وَمَشْرُوبُهْ غَدَا حَالِي",
+          "shatr_3": "فَكَمْ بِالْكَأْسْ لِي قَدْ دَارْ",
+          "translation": "Kedudukannya dalam ketakwaan amatlah tinggi dan sajian ruhaninya terasa begitu manis; betapa sering cawan itu beliau edarkan kepadaku."
+        },
+        {
+          "id": 16,
+          "shatr_1": "سَقَانِي الْكَأْسْ فِيهِ السِّرْ",
+          "shatr_2": "وَأَضْحَى الذَّوْقْ بِهْ يُخْبِرْ",
+          "shatr_3": "خُذُوا عَنْ ذَوْقِهِ الْأَخْبَارْ",
+          "translation": "Beliau menuangkan kepadaku cawan yang menyimpan rahasia Ilahi hingga rasa ruhani pun mengabarkannya; ambillah berita dari manisnya dzauq itu."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "baits": [
+        {
+          "id": 17,
+          "shatr_1": "خُذُوا عَنِّي مَقَامَاتُهْ",
+          "shatr_2": "وَأَوْصَافُهْ وَحَالَاتُهْ",
+          "shatr_3": "وَمَا خَصُّهْ بِهِ الْجَبَّارْ",
+          "translation": "Terimalah dariku kisah maqam-maqam beliau, sifat-sifat mulianya, ahwalnya, serta anugerah khusus yang diberikan Allah Yang Maha Perkasa kepadanya."
+        },
+        {
+          "id": 18,
+          "shatr_1": "خُذُوا وَصْفِهْ وَأَخْلَاقِهْ",
+          "shatr_2": "وَمَا أَعْطَاهْ خَلَّاقُهْ",
+          "shatr_3": "مِنَ الْأَنْوَارْ وَالْأَسْرَارْ",
+          "translation": "Ambillah gambaran akhlak mulianya dan segala cahaya serta rahasia yang dianugerahkan oleh Sang Pencipta kepadanya."
+        },
+        {
+          "id": 19,
+          "shatr_1": "فَيَا رِيحَ الصَّبَا هِبِّي",
+          "shatr_2": "خُذِي قَوْلِي إِلَى حِبِّي",
+          "shatr_3": "وَبُثِّي عِنْدَهُ الْأَسْرَارْ",
+          "translation": "Wahai angin shaba, berhembuslah dan bawalah ucapanku ini kepada kekasihku serta sampaikanlah curahan rahasia rindu di sisinya."
+        },
+        {
+          "id": 20,
+          "shatr_1": "وَقُولِي عَبْدُكُمْ بِالْبَابْ",
+          "shatr_2": "يُنَادِي أَيُّهَا الْأَحْبَابْ",
+          "shatr_3": "أَغِيثُوا مَنْ أَتَى مُحْتَارْ",
+          "translation": "Dan katakanlah: 'Hamba kalian berada di depan pintu, berseru wahai para kekasih Allah, tolonglah orang yang datang dalam kebingungan ini.'"
+        }
+      ]
+    }
+  ]
+}

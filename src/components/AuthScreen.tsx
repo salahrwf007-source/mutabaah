@@ -4,6 +4,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Settings,
   User,
   UserPlus,
   WifiOff,
@@ -18,6 +19,7 @@ import {
 } from '../lib/api';
 import type { AuthResponse, ServerClockInfo } from '../types/ibadah';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ThemeSettingsModal } from './ThemeSettingsModal';
 
 interface AuthScreenProps {
   serverInfo: ServerClockInfo | null;
@@ -54,6 +56,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [showThemeSettings, setShowThemeSettings] = useState(false);
 
   // Clean up any older cached directory list in localStorage
   useEffect(() => {
@@ -158,9 +161,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+    <div className="app-shell relative z-10 min-h-screen bg-transparent flex flex-col justify-between">
+      <div className="flex justify-end px-4 pt-3 sm:px-6">
+        <button
+          type="button"
+          onClick={() => setShowThemeSettings(true)}
+          aria-label="Pengaturan Tema"
+          title="Pengaturan Tema"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
+        >
+          <Settings className="h-4 w-4 text-emerald-600" />
+          <span>Tema</span>
+        </button>
+      </div>
+
       {/* Main Facebook-style Centered Split */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-4 py-10 sm:px-6">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-4 py-8 sm:px-6">
         <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left: Clean Brand Identity */}
           <div className="lg:col-span-6 text-center lg:text-left space-y-2.5">
@@ -336,7 +352,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {/* SEPARATED ADMIN REGISTRATION MODAL (Locked by Admin Key Code) */}
       {showRegisterModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="theme-modal-surface w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Daftar Akun Admin Baru</h2>
@@ -463,6 +479,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
         </div>
       )}
+      <ThemeSettingsModal
+        isOpen={showThemeSettings}
+        onClose={() => setShowThemeSettings(false)}
+      />
     </div>
   );
 };

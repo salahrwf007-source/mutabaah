@@ -20,6 +20,7 @@ import {
   fetchSantriCredential,
   fetchUstadzahSantriList,
   formatWibTime,
+  purgeAdminReportCaches,
   toggleSantriActive,
 } from '../lib/api';
 import type { CreatedCredential } from '../lib/api';
@@ -28,9 +29,15 @@ import type { SantriAccountRow } from '../types/ibadah';
 
 interface SantriManagementViewProps {
   token: string | null;
+  userId?: string;
+  onSantriChanged?: (deletedSantriId?: string) => void;
 }
 
-export const SantriManagementView: React.FC<SantriManagementViewProps> = ({ token }) => {
+export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
+  token,
+  userId,
+  onSantriChanged,
+}) => {
   const [santris, setSantris] = useState<SantriAccountRow[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -128,6 +135,8 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({ toke
         type: 'success',
         text: `Akun ${res.credential.nama_lengkap} berhasil dibuat.`,
       });
+      purgeAdminReportCaches(userId);
+      onSantriChanged?.();
       await loadSantris();
     } catch (err) {
       setFeedback({
@@ -159,6 +168,8 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({ toke
     setFeedback(null);
     try {
       await toggleSantriActive(token, s.id, !s.is_active);
+      purgeAdminReportCaches(userId, s.is_active ? s.id : undefined);
+      onSantriChanged?.(s.is_active ? s.id : undefined);
       await loadSantris();
     } catch (err) {
       setFeedback({
@@ -170,15 +181,22 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({ toke
 
   const handleConfirmDelete = async () => {
     if (!confirmDeleteTarget) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setFeedback({ type: 'error', text: 'Koneksi internet wajib aktif untuk menghapus akun santri.' });
+      return;
+    }
     setFeedback(null);
     setDeletingId(confirmDeleteTarget.id);
     try {
-      await deleteSantriAccount(token, confirmDeleteTarget.id);
+      const deletedId = confirmDeleteTarget.id;
       const deletedName = confirmDeleteTarget.nama_lengkap;
+      await deleteSantriAccount(token, deletedId);
+      purgeAdminReportCaches(userId, deletedId);
+      onSantriChanged?.(deletedId);
       setConfirmDeleteTarget(null);
       setFeedback({
         type: 'success',
-        text: `Akun santri ${deletedName} telah dihapus permanen.`,
+        text: `Akun santri ${deletedName} beserta seluruh riwayat laporannya telah dihapus permanen.`,
       });
       await loadSantris();
     } catch (err) {

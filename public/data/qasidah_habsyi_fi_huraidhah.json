@@ -1,0 +1,184 @@
+{
+  "id": "qasidah_habsyi_fi_huraidhah",
+  "title_ar": "فِي حُرَيْضَهْ قَدْ حَضَرْنَا",
+  "title_latin": "Fi Huraidhah Qad Hadharna",
+  "author_ar": "لِلحَبِيبِ عَلِيِّ بْنِ مُحَمَّدِ الحَبَشِي (ت ١٣٣٣هـ)",
+  "author_latin": "Al-Habib Ali bin Muhammad Al-Habsyi (w. 1333 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "baits": [
+        {
+          "id": 1,
+          "shatr_1": "فِي حُرَيْضَهْ قَدْ حَضَرْنَا",
+          "shatr_2": "مَجْمَعَ الْقَوْمِ الْكِرَام",
+          "translation": "Di negeri Huraidhah kami telah menghadiri perkumpulan kaum yang mulia."
+        },
+        {
+          "id": 2,
+          "shatr_1": "وَبَلَغْنَا مَا طَلَبْنَا",
+          "shatr_2": "مِنْ مَطَالِبْ وَمَرَام",
+          "translation": "Dan kami telah meraih segala yang kami pinta berupa berbagai maksud dan cita-cita luhur."
+        },
+        {
+          "id": 3,
+          "shatr_1": "نَالَ كُلٌّ مَا تَمَنَّى",
+          "shatr_2": "عِنْدَ هَاتِيكَ الْخِيَام",
+          "translation": "Setiap orang memperoleh apa yang didambakannya di majelis mulia bagaikan kemah-kemah kerinduan itu."
+        },
+        {
+          "id": 4,
+          "shatr_1": "وَهَزَارُ الْأُنْسِ غَنَّى",
+          "shatr_2": "وَسَجَعْ قُمْرِي الحَمَام",
+          "translation": "Burung bulbul keakraban Ilahi berkicau merdu dan burung tekukur bersenandung penuh sukacita."
+        },
+        {
+          "id": 5,
+          "shatr_1": "يَا لَكَ الله مَا شَرِبْنَا",
+          "shatr_2": "مِنْ صَفَا ذَاكَ الْمُدَام",
+          "translation": "Alangkah agungnya nikmat Allah atas kejernihan minuman makrifat yang telah kami teguk di sana."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "baits": [
+        {
+          "id": 6,
+          "shatr_1": "وَدُعِينَا فَأَجَبْنَا",
+          "shatr_2": "وَعُوَاذِلْنَا نِيَام",
+          "translation": "Kami dipanggil menuju kedekatan-Nya lalu kami menyambut panggilan itu, sementara para pencela sedang terlelap."
+        },
+        {
+          "id": 7,
+          "shatr_1": "وَاجْتَمَعْنَا وَاتَّصَلْنَا",
+          "shatr_2": "عِنْدَ سَيِّدْنَا الْإِمَام",
+          "translation": "Kami berkumpul dan menyambung ikatan ruhani di sisi junjungan kami Sang Imam."
+        },
+        {
+          "id": 8,
+          "shatr_1": "وَشَهِدْنَا حِينَ زُرْنَا",
+          "shatr_2": "مَا هُنَالِكْ مِنْ مَقَام",
+          "translation": "Dan kami menyaksikan tatkala berziarah betapa agungnya kedudukan mulia yang ada di tempat tersebut."
+        },
+        {
+          "id": 9,
+          "shatr_1": "حَضْرَةٌ فِيهَا عَرَفْنَا",
+          "shatr_2": "سِرَّ تَصْرِيفِ الْكَلَام",
+          "translation": "Suatu majelis agung yang di dalamnya kami memahami rahasia susunan dan makna perkataan ahli hikmah."
+        },
+        {
+          "id": 10,
+          "shatr_1": "سِرُّهَا يَشْرَحُ مَعْنَى",
+          "shatr_2": "ادْخُلُوهَا بِسَلَام",
+          "translation": "Rahasianya melapangkan dada dalam memahami makna firman Allah: 'Masuklah ke dalamnya dengan penuh kesejahteraan.'"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "baits": [
+        {
+          "id": 11,
+          "shatr_1": "بِالسَّوَابِقْ قَدْ دَخَلْنَا",
+          "shatr_2": "بَابَهَا بَابَ السَّلَام",
+          "translation": "Dengan ketentuan anugerah terdahulu dari Allah kami memasuki pintunya, yakni pintu keselamatan."
+        },
+        {
+          "id": 12,
+          "shatr_1": "وَشَرِبْنَا وَرَوِينَا",
+          "shatr_2": "مِنْ مَطَرْ ذَاكَ الْغَمَام",
+          "translation": "Kami minum hingga terpuaskan dahaga ruhani dari curahan hujan rahmat awan keberkahan itu."
+        },
+        {
+          "id": 13,
+          "shatr_1": "وَعَرَفْنَا مَا قَرَأْنَا",
+          "shatr_2": "عِنْدَمَا فَضُّوا الْخِتَام",
+          "translation": "Dan kami memahami hakikat yang kami baca tatkala mereka membuka segel rahasia makrifat."
+        },
+        {
+          "id": 14,
+          "shatr_1": "فَاحْفَظُوا عَنَّا خَبَرْنَا",
+          "shatr_2": "إِنَّهُ قَوْلُ حَذَام",
+          "translation": "Maka jagalah berita kebenaran dari kami ini, karena sungguh ia adalah perkataan jujur yang wajib dipercaya."
+        },
+        {
+          "id": 15,
+          "shatr_1": "ثُمَّ قُومُوا حَيْثُ قُمْنَا",
+          "shatr_2": "فَالنَّدَى فِينَا أَقَام",
+          "translation": "Kemudian bangkitlah mengikuti jejak tempat kami berdiri, sebab curahan kemurahan Allah senantiasa menetap bersama kami."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "baits": [
+        {
+          "id": 16,
+          "shatr_1": "رِحْلَةٌ فِيهَا رَحَلْنَا",
+          "shatr_2": "لِلْمَقَامَاتِ الْعِظَام",
+          "translation": "Suatu perjalanan ruhani yang di dalamnya kami menempuh jalan menuju maqam-maqam yang agung."
+        },
+        {
+          "id": 17,
+          "shatr_1": "فِي مَنَازِلْ قَدْ نَزَلْنَا",
+          "shatr_2": "بَيْنَ جِيرَانٍ كِرَام",
+          "translation": "Kami singgah di persinggahan-persinggahan mulia di tengah para tetangga yang dermawan lagi terhormat."
+        },
+        {
+          "id": 18,
+          "shatr_1": "عِنْدَ لَيْلَى عِنْدَ لُبْنَى",
+          "shatr_2": "عِنْدَ رَبَّاتِ الْخِيَام",
+          "translation": "Di sisi lambang kecintaan sejati kepada Ilahi dan para kekasih pilihan-Nya."
+        },
+        {
+          "id": 19,
+          "shatr_1": "يَا لَكَ الله مَا نَظَرْنَا",
+          "shatr_2": "مِنْ ضِيَا يَمْحُو الظَّلَام",
+          "translation": "Betapa menakjubkan karunia Allah berupa cahaya benderang yang kami saksikan mampu menghapus segala kegelapan."
+        },
+        {
+          "id": 20,
+          "shatr_1": "أَشْرَقَ الْبَدْرُ عَلَيْنَا",
+          "shatr_2": "وَاخْتَفَى بَدْرُ التَّمَام",
+          "translation": "Bulan purnama cahaya kenabian terbit menyinari kami sehingga reduplah cahaya bulan purnama biasa di hadapannya."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "baits": [
+        {
+          "id": 21,
+          "shatr_1": "مِثْلَ حُسْنِهِ مَا رَأَيْنَا",
+          "shatr_2": "فِي الْعِرَاقَيْنِ وَشَام",
+          "translation": "Keindahan seperti beliau belum pernah kami saksikan di negeri Irak maupun negeri Syam."
+        },
+        {
+          "id": 22,
+          "shatr_1": "رَبِّ فَاجْعَلْ مُجْتَمَعْنَا",
+          "shatr_2": "غَايَتُهُ حُسْنُ الْخِتَام",
+          "translation": "Wahai Tuhan kami, jadikanlah puncak dari perkumpulan kami ini berakhir dengan husnul khatimah."
+        },
+        {
+          "id": 23,
+          "shatr_1": "وَاعْطِنَا مَا قَدْ سَأَلْنَا",
+          "shatr_2": "مِنْ عَطَايَاكَ الْجِسَام",
+          "translation": "Dan anugerahkanlah kepada kami segala yang telah kami mohon berupa pemberian-Mu yang agung."
+        },
+        {
+          "id": 24,
+          "shatr_1": "وَاكْرِمِ الْأَرْوَاحَ مِنَّا",
+          "shatr_2": "بِلِقَاءِ خَيْرِ الْأَنَام",
+          "translation": "Serta muliakanlah ruh kami dengan perjumpaan bersama sebaik-baik makhluk (Nabi Muhammad)."
+        },
+        {
+          "id": 25,
+          "shatr_1": "وَابْلِغِ الْمُخْتَارَ عَنَّا",
+          "shatr_2": "مِنْ صَلَاةٍ وَسَلَام",
+          "translation": "Dan sampaikanlah dari kami kepada Nabi pilihan segala shalawat serta salam kesejahteraan."
+        }
+      ]
+    }
+  ]
+}
