@@ -59,10 +59,7 @@ function readPrefs(): YasinPrefs {
     }
     const parsed = JSON.parse(raw) as Partial<YasinPrefs>;
     return {
-      page:
-        typeof parsed.page === 'number'
-          ? Math.min(6, Math.max(1, Math.round(parsed.page)))
-          : 1,
+      page: 1,
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       fontSize:
         typeof parsed.fontSize === 'number'
@@ -308,7 +305,7 @@ export const YasinReaderView: React.FC = () => {
   const [loading, setLoading] = useState(!cachedYasinData);
   const [error, setError] = useState('');
 
-  const [currentPage, setCurrentPage] = useState(initialPrefs.page);
+  const [currentPage, setCurrentPage] = useState(1);
   const [theme, setTheme] = useState<'light' | 'dark'>(initialPrefs.theme);
   const [fontSize, setFontSize] = useState(initialPrefs.fontSize);
   const [highlightedAyah, setHighlightedAyah] = useState<number | null>(
@@ -362,15 +359,15 @@ export const YasinReaderView: React.FC = () => {
     };
   }, []);
 
-  // Persist local preferences
+  // Persist local preferences (always reopen Surah Yasin from page 1)
   useEffect(() => {
     savePrefs({
-      page: currentPage,
+      page: 1,
       theme,
       fontSize,
       highlightedAyah,
     });
-  }, [currentPage, theme, fontSize, highlightedAyah]);
+  }, [theme, fontSize, highlightedAyah]);
 
   // Keep screen awake while reading
   useEffect(() => {

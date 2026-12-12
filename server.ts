@@ -24,7 +24,7 @@ import type {
 
 dotenv.config();
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const EDIT_WINDOW_MS = 20 * 60 * 1000;
 
 const SHOLAT_KEYS: SholatKey[] = [

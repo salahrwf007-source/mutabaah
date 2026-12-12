@@ -25,7 +25,11 @@ import {
 } from '../lib/api';
 import type { CreatedCredential } from '../lib/api';
 import { useBackHandler } from '../lib/backNavigation';
-import { downloadCredentialCardPng } from '../lib/pngCards';
+import {
+  deliverPngExport,
+  downloadCredentialCardPng,
+  isNativeCapacitorApp,
+} from '../lib/pngCards';
 import type { SantriAccountRow } from '../types/ibadah';
 
 interface SantriManagementViewProps {
@@ -55,6 +59,14 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
 
   const [activeCredential, setActiveCredential] = useState<CreatedCredential | null>(null);
   const [loadingCredId, setLoadingCredId] = useState<string | null>(null);
+  const [savingCredPng, setSavingCredPng] = useState(false);
+  const [credNotice, setCredNotice] = useState('');
+  const [credError, setCredError] = useState('');
+  const [credPngPreview, setCredPngPreview] = useState<{
+    dataUrl: string;
+    blobUrl?: string;
+    filename: string;
+  } | null>(null);
 
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<SantriAccountRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -62,8 +74,85 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useBackHandler(showDirectoryModal, () => setShowDirectoryModal(false));
-  useBackHandler(activeCredential !== null, () => setActiveCredential(null));
+  useBackHandler(activeCredential !== null, () => {
+    setActiveCredential(null);
+    setCredNotice('');
+    setCredError('');
+    setCredPngPreview((prev) => {
+      if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return null;
+    });
+  });
   useBackHandler(confirmDeleteTarget !== null, () => setConfirmDeleteTarget(null));
+
+  useEffect(() => {
+    return () => {
+      if (credPngPreview?.blobUrl) {
+        URL.revokeObjectURL(credPngPreview.blobUrl);
+      }
+    };
+  }, [credPngPreview?.blobUrl]);
+
+  const closeCredentialModal = () => {
+    setActiveCredential(null);
+    setCredNotice('');
+    setCredError('');
+    setCredPngPreview((prev) => {
+      if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return null;
+    });
+  };
+
+  const handleDownloadCredentialPng = async () => {
+    if (!activeCredential) return;
+    setCredNotice('');
+    setCredError('');
+    setSavingCredPng(true);
+    try {
+      const result = downloadCredentialCardPng(activeCredential);
+      const outcome = await deliverPngExport(
+        result,
+        `Kartu Login ${activeCredential.nama_lengkap}`
+      );
+
+      if (!outcome.ok || !outcome.dataUrl) {
+        setCredError(outcome.error || 'Gagal membuat kartu login PNG.');
+        return;
+      }
+
+      setCredPngPreview((prev) => {
+        if (prev?.blobUrl && prev.blobUrl !== outcome.blobUrl) {
+          URL.revokeObjectURL(prev.blobUrl);
+        }
+        return {
+          dataUrl: outcome.dataUrl!,
+          blobUrl: outcome.blobUrl,
+          filename: outcome.filename,
+        };
+      });
+
+      if (outcome.isNative) {
+        if (outcome.nativeSavedOrShared) {
+          setCredNotice('Kartu login PNG berhasil dibuat dan siap disimpan/dibagikan.');
+        } else if (outcome.cancelled) {
+          setCredNotice('Menu simpan ditutup. Ketuk Unduh PNG lagi untuk membagikan ulang.');
+        } else if (outcome.error) {
+          setCredError(outcome.error);
+        }
+        return;
+      }
+
+      if (outcome.isEmbeddedFrame) {
+        setCredNotice(
+          'Kartu PNG siap di bawah. Jika browser preview menahan unduhan otomatis, tekan tahan / klik kanan gambar untuk menyimpan.'
+        );
+      } else {
+        setCredNotice('Kartu login PNG berhasil diunduh.');
+      }
+    } finally {
+      setSavingCredPng(false);
+    }
+  };
 
   const loadSantris = useCallback(async () => {
     setLoading(true);
@@ -582,15 +671,15 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
         </div>
       )}
 
-      {/* Credential Card Modal (PNG Download Only) */}
+      {/* Credential Card Modal (PNG Download / Share) */}
       {activeCredential && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 shrink-0">
               <h3 className="text-base font-bold text-slate-900">Kartu Kredensial Login Santri</h3>
               <button
                 type="button"
-                onClick={() => setActiveCredential(null)}
+                onClick={closeCredentialModal}
                 aria-label="Tutup kartu kredensial"
                 className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
               >
@@ -598,7 +687,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
               <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
                 <div className="bg-emerald-600 px-4 py-3 text-white">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-100">
@@ -629,23 +718,60 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
                   </div>
                 </div>
               </div>
+
+              {(credError || credNotice) && (
+                <div
+                  className={`rounded-xl border px-3 py-2 text-[11px] font-medium ${
+                    credError
+                      ? 'border-red-200 bg-red-50 text-red-800'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  }`}
+                >
+                  {credError || credNotice}
+                </div>
+              )}
+
+              {credPngPreview && !isNativeCapacitorApp() && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span className="font-semibold">Hasil Gambar PNG</span>
+                    <a
+                      href={credPngPreview.blobUrl || credPngPreview.dataUrl}
+                      download={credPngPreview.filename}
+                      className="font-semibold text-emerald-700 underline hover:text-emerald-900"
+                    >
+                      Unduh File PNG
+                    </a>
+                  </div>
+                  <img
+                    src={credPngPreview.dataUrl}
+                    alt={`Kartu login ${activeCredential.nama_lengkap}`}
+                    className="w-full h-auto rounded-lg border border-slate-200 bg-white"
+                  />
+                </div>
+              )}
             </div>
 
-            <div className="border-t border-slate-200 px-5 py-3.5 flex items-center justify-end gap-2.5">
+            <div className="border-t border-slate-200 px-5 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveCredential(null)}
+                onClick={closeCredentialModal}
                 className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Tutup
               </button>
               <button
                 type="button"
-                onClick={() => downloadCredentialCardPng(activeCredential)}
-                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                disabled={savingCredPng}
+                onClick={() => void handleDownloadCredentialPng()}
+                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
-                <Download className="h-4 w-4" />
-                Unduh PNG
+                {savingCredPng ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                <span>{savingCredPng ? 'Menyiapkan...' : 'Unduh / Simpan PNG'}</span>
               </button>
             </div>
           </div>

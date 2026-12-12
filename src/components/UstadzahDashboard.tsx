@@ -3,24 +3,15 @@ import {
   AlertTriangle,
   BookOpenCheck,
   ClipboardCheck,
-  Download,
   LogOut,
   Settings,
   UserPlus,
-  X,
 } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import {
-  fetchLogAuditHistory,
-  formatWibDate,
-  formatWibTime,
-} from '../lib/api';
 import { useBackHandler } from '../lib/backNavigation';
-import { downloadDailyLogCardPng } from '../lib/pngCards';
 import { MenuCardIllustration } from '../lib/menuCardIllustrations';
 import { useAppTheme } from '../lib/theme';
-import { SHOLAT_LIST } from '../types/ibadah';
-import type { AuditHistoryItem, AuthSessionUser, ServerClockInfo, UstadzahDailyLogView } from '../types/ibadah';
+import type { AuthSessionUser, ServerClockInfo } from '../types/ibadah';
 import { AdminCalendarReportView } from './AdminCalendarReportView';
 import { AdminTimeWindowModal } from './AdminTimeWindowModal';
 import { BACAAN_MENU_ITEMS, BacaanPlaceholderView, isBacaanKey } from './BacaanPlaceholderView';
@@ -90,34 +81,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
   const [showTimeWindowModal, setShowTimeWindowModal] = useState(false);
   const [showThemeSettings, setShowThemeSettings] = useState(false);
 
-  const [selectedLog, setSelectedLog] = useState<UstadzahDailyLogView | null>(null);
-  const [auditItems, setAuditItems] = useState<AuditHistoryItem[]>([]);
-  const [auditLoading, setAuditLoading] = useState(false);
-  const [auditError, setAuditError] = useState('');
-
   useBackHandler(navTab !== 'home', () => setNavTab('home'));
-  useBackHandler(selectedLog !== null, () => setSelectedLog(null));
-
-  const handleOpenDetail = async (log: UstadzahDailyLogView) => {
-    setSelectedLog(log);
-    setAuditItems([]);
-    setAuditError('');
-    if (!navigator.onLine) {
-      setAuditLoading(false);
-      setAuditError('Sedang offline — riwayat edit detail memerlukan koneksi internet.');
-      return;
-    }
-    setAuditLoading(true);
-    try {
-      const res = await fetchLogAuditHistory(token, log.id);
-      setAuditItems(res.items);
-    } catch (err) {
-      setAuditItems([]);
-      setAuditError(err instanceof Error ? err.message : 'Gagal memuat riwayat edit.');
-    } finally {
-      setAuditLoading(false);
-    }
-  };
 
   const isPlaceholder = isBacaanKey(navTab);
 
@@ -294,11 +258,6 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
                 <SantriManagementView
                   token={token}
                   userId={user.id}
-                  onSantriChanged={(removedSantriId) => {
-                    if (removedSantriId && selectedLog?.santri_id === removedSantriId) {
-                      setSelectedLog(null);
-                    }
-                  }}
                 />
               ) : (
                 <AdminCalendarReportView
@@ -306,7 +265,6 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
                   userId={user.id}
                   initialTanggalWib={initialTanggalWib}
                   isOnline={isOnline}
-                  onOpenDetail={handleOpenDetail}
                   onOpenTimeSettings={() => setShowTimeWindowModal(true)}
                   onOpenSantriManagement={() => setNavTab('santri')}
                 />
@@ -323,129 +281,6 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
         onClose={() => setShowTimeWindowModal(false)}
       />
 
-      {/* Detail Log + Lazy-Loaded Audit Trail Modal */}
-      {selectedLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">{selectedLog.nama_lengkap}</h2>
-                <p className="text-xs text-slate-500">
-                  {selectedLog.kelas_kamar} · {formatWibDate(selectedLog.tanggal)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedLog(null)}
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto p-6 space-y-5 text-xs">
-              {Array.isArray(selectedLog.anomaly_flags) && selectedLog.anomaly_flags.length > 0 && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-1">
-                  <div className="font-semibold text-amber-900 flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4" />
-                    Catatan Sistem Deteksi Pola
-                  </div>
-                  <p className="text-amber-800">{selectedLog.anomaly_flags.join(' · ')}</p>
-                </div>
-              )}
-
-              <div>
-                <h3 className="font-semibold text-slate-900 mb-2">Rincian Sholat (Waktu Server WIB)</h3>
-                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                  {SHOLAT_LIST.map((slot) => {
-                    const entry = selectedLog.sholat_data[slot.key];
-                    return (
-                      <div key={slot.key} className="flex items-center justify-between px-3.5 py-2.5">
-                        <span className="font-medium text-slate-900">{slot.label}</span>
-                        {entry ? (
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-800">{entry.status}</span>
-                            <span className="font-mono text-slate-500 tabular-nums">
-                              {formatWibTime(entry.reported_at)}
-                            </span>
-                            {entry.is_late_report && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                                Terlambat Lapor
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">Belum dilaporkan</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-semibold text-slate-900">
-                    Riwayat Edit (Audit Trail · {selectedLog.edit_count}x perubahan)
-                  </h3>
-                  <span className="font-mono text-[11px] text-slate-500">
-                    Submit pertama: {formatWibTime(selectedLog.submitted_at)}
-                  </span>
-                </div>
-
-                {auditLoading ? (
-                  <div className="rounded-xl border border-slate-200 p-4 text-center text-slate-500">
-                    Memuat log audit...
-                  </div>
-                ) : auditError ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-amber-800">
-                    {auditError}
-                  </div>
-                ) : auditItems.length === 0 ? (
-                  <div className="rounded-xl border border-slate-200 p-4 text-center text-slate-500">
-                    Tidak ada perubahan setelah laporan pertama dikirim.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                    {auditItems.map((aud) => (
-                      <div key={aud.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                        <div>
-                          <span className="font-mono font-semibold text-slate-800">{aud.field_changed}</span>
-                          <span className="text-slate-500 mx-1.5">:</span>
-                          <span className="line-through text-slate-400">{aud.old_value || '(kosong)'}</span>
-                          <span className="mx-1.5 text-slate-400">→</span>
-                          <span className="font-semibold text-emerald-700">{aud.new_value}</span>
-                        </div>
-                        <span className="font-mono text-[11px] text-slate-500 shrink-0 tabular-nums">
-                          {formatWibTime(aud.changed_at)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="border-t border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => downloadDailyLogCardPng(selectedLog, auditItems)}
-                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Unduh PNG
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLog(null)}
-                className="min-h-[42px] rounded-xl bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       <ThemeSettingsModal
         isOpen={showThemeSettings}
         onClose={() => setShowThemeSettings(false)}

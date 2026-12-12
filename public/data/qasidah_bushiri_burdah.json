@@ -1,0 +1,1102 @@
+{
+  "id": "qasidah_bushiri_burdah",
+  "title_ar": "قَصِيدَةُ البُرْدَةِ",
+  "title_latin": "Qasidah Burdah",
+  "author_ar": "لِلْإِمَامِ شَرَفِ الدِّينِ مُحَمَّدِ بْنِ سَعِيدٍ البُوصِيرِيِّ رَحِمَهُ اللهُ",
+  "author_latin": "Al-Imam Syarafuddin Muhammad bin Sa'id Al-Bushiri (w. 696 H)",
+  "stanzas": [
+    {
+      "id": 1,
+      "title_ar": "الفَصْلُ الأَوَّلُ: فِي الغَزَلِ وَشَكْوَى الغَرَامِ",
+      "title_latin": "Fashl 1: Tentang Kerinduan dan Keluhan Cinta",
+      "baits": [
+        {
+          "id": 1,
+          "is_reff": true,
+          "shatr_1": "مَوْلَايَ صَلِّ وَسَلِّمْ دَائِمَاً أَبَدَا",
+          "shatr_2": "عَلَى حَبِيبِكَ خَيْرِ الخَلْقِ كُلِّهِمِ",
+          "translation": "Wahai Tuhanku, limpahkanlah rahmat dan keselamatan senantiasa selama-lamanya kepada kekasih-Mu, sebaik-baik seluruh makhluk."
+        },
+        {
+          "id": 2,
+          "shatr_1": "أَمِنْ تَذَكُّرِ جِيرَانٍ بِذِي سَلَمِ",
+          "shatr_2": "مَزَجْتَ دَمْعاً جَرَى مِنْ مُقْلَةٍ بِدَمِ",
+          "translation": "Apakah karena mengingat para kekasih di Dzi Salam, engkau mencampurkan air mata yang mengalir dari pelupuk mata dengan darah?"
+        },
+        {
+          "id": 3,
+          "shatr_1": "أَمْ هَبَّتِ الرِّيحُ مِنْ تِلْقَاءِ كَاظِمَةٍ",
+          "shatr_2": "وَأَوْمَضَ البَرْقُ فِي الظَّلْمَاءِ مِنْ إِضَمِ",
+          "translation": "Ataukah karena hembusan angin yang datang dari arah Kazhimah, dan kilat yang menyambar di kegelapan malam dari bukit Idham?"
+        },
+        {
+          "id": 4,
+          "shatr_1": "فَمَا لِعَيْنَيْكَ إِنْ قُلْتَ اكْفُفَا هَمَتَا",
+          "shatr_2": "وَمَا لِقَلْبِكَ إِنْ قُلْتَ اسْتَفِقْ يَهِمِ",
+          "translation": "Mengapa kedua matamu tetap meneteskan air mata bila kau katakan 'berhentilah', dan mengapa hatimu tetap gundah bila kau katakan 'sadarlah'?"
+        },
+        {
+          "id": 5,
+          "shatr_1": "أَيَحْسَبُ الصَّبُّ أَنَّ الحُبَّ مُنْكَتِمٌ",
+          "shatr_2": "مَا بَيْنَ مُنْسَجِمٍ مِنْهُ وَمُضْطَرِمِ",
+          "translation": "Apakah orang yang kasmaran mengira bahwa cintanya dapat disembunyikan, padahal di antara air matanya yang bercucuran dan gejolak hatinya yang membara?"
+        },
+        {
+          "id": 6,
+          "shatr_1": "لَوْلَا الهَوَى لَمْ تُرِقْ دَمْعاً عَلَى طَلَلٍ",
+          "shatr_2": "وَلَا أَرِقْتَ لِذِكْرِ البَانِ وَالعَلَمِ",
+          "translation": "Sekiranya bukan karena cinta, takkan engkau meneteskan air mata di atas bekas rumah kekasih, dan takkan engkau terjaga semalaman karena mengingat pohon ban dan gunung Alam."
+        },
+        {
+          "id": 7,
+          "shatr_1": "فَكَيْفَ تُنْكِرُ حُبّاً بَعْدَمَا شَهِدَتْ",
+          "shatr_2": "بِهِ عَلَيْكَ عُدُولُ الدَّمْعِ وَالسَّقَمِ",
+          "translation": "Maka bagaimana engkau mengingkari cinta setelah adanya saksi-saksi yang adil berupa linangan air mata dan sakitnya badan?"
+        },
+        {
+          "id": 8,
+          "shatr_1": "وَأَثْبَتَ الوَجْدُ خَطَّيْ عَبْرَةٍ وَضَنىً",
+          "shatr_2": "مِثْلَ البَهَارِ عَلَى خَدَّيْكَ وَالعَنَمِ",
+          "translation": "Rasa rindu telah menorehkan dua garis bekas air mata dan pucatnya badan, bagaikan bunga bahar yang kuning dan buah anam yang merah di kedua pipimu."
+        },
+        {
+          "id": 9,
+          "shatr_1": "نَعَمْ سَرَى طَيْفُ مَنْ أَهْوَى فَأَرَّقَنِي",
+          "shatr_2": "وَالحُبُّ يَعْتَرِضُ اللَّذَّاتِ بِالأَلَمِ",
+          "translation": "Benar, bayangan kekasih yang kucintai datang di waktu malam hingga membuatku tak bisa tidur; memang cinta selalu menghadang kenikmatan dengan kepedihan."
+        },
+        {
+          "id": 10,
+          "shatr_1": "يَا لَائِمِي فِي الهَوَى العُذْرِيِّ مَعْذِرَةً",
+          "shatr_2": "مِنِّي إِلَيْكَ وَلَوْ أَنْصَفْتَ لَمْ تَلُمِ",
+          "translation": "Wahai orang yang mencelaku dalam cinta suci ini, terimalah permintaan maafku; sekiranya engkau bersikap adil, niscaya engkau tidak akan mencelaku."
+        },
+        {
+          "id": 11,
+          "shatr_1": "عَدَتْكَ حَالِيَ لَا سِرِّي بِمُسْتَتِرٍ",
+          "shatr_2": "عَنِ الوُشَاةِ وَلَا دَائِي بِمُنْحَسِمِ",
+          "translation": "Semoga keadaanku ini menjauh darimu; rahasiaku tak lagi tersembunyi dari para pengadu domba, dan penyakit rinduku tak kunjung sembuh."
+        },
+        {
+          "id": 12,
+          "shatr_1": "مَحَضْتَنِي النُّصْحَ لَكِنْ لَسْتُ أَسْمَعُهُ",
+          "shatr_2": "إِنَّ المُحِبَّ عَنِ العُذَّالِ فِي صَمَمِ",
+          "translation": "Engkau telah memberiku nasihat yang tulus namun aku tidak mendengarkannya; sesungguhnya orang yang dilanda cinta itu tuli terhadap para pencela."
+        },
+        {
+          "id": 13,
+          "shatr_1": "إِنِّي اتَّهَمْتُ نَصِيحَ الشَّيْبِ فِي عَذَلِي",
+          "shatr_2": "وَالشَّيْبُ أَبْعَدُ فِي نُصْحٍ عَنِ التُّهَمِ",
+          "translation": "Aku bahkan mencurigai uban yang menasihatiku saat mencela diriku, padahal uban adalah penasihat yang paling jauh dari tuduhan dusta."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title_ar": "الفَصْلُ الثَّانِي: فِي التَّحْذِيرِ مِنْ هَوَى النَّفْسِ",
+      "title_latin": "Fashl 2: Peringatan dari Hawa Nafsu",
+      "baits": [
+        {
+          "id": 14,
+          "shatr_1": "فَإِنَّ أَمَّارَتِي بِالسُّوءِ مَا اتَّعَظَتْ",
+          "shatr_2": "مِنْ جَهْلِهَا بِنَذِيرِ الشَّيْبِ وَالهَرَمِ",
+          "translation": "Sesungguhnya nafsuku yang selalu menyuruh kepada keburukan itu tidak mau mengambil pelajaran, karena kebodohannya terhadap peringatan uban dan masa tua."
+        },
+        {
+          "id": 15,
+          "shatr_1": "وَلَا أَعَدَّتْ مِنَ الفِعْلِ الجَمِيلِ قِرَى",
+          "shatr_2": "ضَيْفٍ أَلَمَّ بِرَأْسِي غَيْرَ مُحْتَشِمِ",
+          "translation": "Dan ia tidak menyiapkan jamuan berupa amal kebaikan bagi tamu (uban) yang singgah di kepalaku tanpa rasa segan sedikit pun."
+        },
+        {
+          "id": 16,
+          "shatr_1": "لَوْ كُنْتُ أَعْلَمُ أَنِّي مَا أُوَقِّرُهُ",
+          "shatr_2": "كَتَمْتُ سِرّاً بَدَا لِي مِنْهُ بِالكَتَمِ",
+          "translation": "Seandainya aku tahu bahwa aku tidak dapat memuliakannya, niscaya aku sembunyikan rahasia uban yang tampak padaku dengan pewarna rambut katam."
+        },
+        {
+          "id": 17,
+          "shatr_1": "مَنْ لِي بِرَدِّ جِمَاحٍ مِنْ غَوَايَتِهَا",
+          "shatr_2": "كَمَا يُرَدُّ جِمَاحُ الخَيْلِ بِاللُّجُمِ",
+          "translation": "Siapakah yang dapat membantuku menahan liarnya nafsu dari kesesatannya, sebagaimana liarnya kuda ditahan dengan tali kekang?"
+        },
+        {
+          "id": 18,
+          "shatr_1": "فَلَا تَرُمْ بِالمَعَاصِي كَسْرَ شَهْوَتِهَا",
+          "shatr_2": "إِنَّ الطَّعَامَ يُقَوِّي شَهْوَةَ النَّهِمِ",
+          "translation": "Maka janganlah engkau berharap mematahkan syahwat nafsu dengan maksiat; sesungguhnya makanan justru menguatkan nafsu orang yang rakus."
+        },
+        {
+          "id": 19,
+          "shatr_1": "وَالنَّفْسُ كَالطِّفْلِ إِنْ تُهْمِلْهُ شَبَّ عَلَى",
+          "shatr_2": "حُبِّ الرَّضَاعِ وَإِنْ تَفْطِمْهُ يَنْفَطِمِ",
+          "translation": "Nafsu itu bagaikan bayi: bila kau biarkan ia akan tumbuh dewasa dalam kebiasaan menyusu, namun bila kau sapih maka ia akan berhenti."
+        },
+        {
+          "id": 20,
+          "shatr_1": "فَاصْرِفْ هَوَاهَا وَحَاذِرْ أَنْ تُوَلِّيَهُ",
+          "shatr_2": "إِنَّ الهَوَى مَا تَوَلَّى يُصْمِ أَوْ يَصِمِ",
+          "translation": "Maka palingkanlah keinginan nafsu itu dan waspadalah jangan sampai kau menjadikannya pemimpin; karena hawa nafsu bila berkuasa akan membunuh atau mencelakakan."
+        },
+        {
+          "id": 21,
+          "shatr_1": "وَرَاعِهَا وَهْيَ فِي الأَعْمَالِ سَائِمَةٌ",
+          "shatr_2": "وَإِنْ هِيَ اسْتَحْلَتِ المَرْعَى فَلَا تُسِمِ",
+          "translation": "Awasi nafsumu selagi ia menggembalai amal perbuatan; dan apabila ia merasa manis di padang rumput syahwat, janganlah engkau membiarkannya lepas."
+        },
+        {
+          "id": 22,
+          "shatr_1": "كَمْ حَسَّنَتْ لَذَّةً لِلْمَرْءِ قَاتِلَةً",
+          "shatr_2": "مِنْ حَيْثُ لَمْ يَدْرِ أَنَّ السُّمَّ فِي الدَّسَمِ",
+          "translation": "Betapa sering nafsu menghiasi kenikmatan yang membinasakan bagi seseorang, padahal ia tidak menyadari bahwa racun tersimpan di dalam makanan berlemak."
+        },
+        {
+          "id": 23,
+          "shatr_1": "وَاخْشَ الدَّسَائِسَ مِنْ جُوعٍ وَمِنْ شِبَعٍ",
+          "shatr_2": "فَرُبَّ مَخْمَصَةٍ شَرٌّ مِنَ التُّخَمِ",
+          "translation": "Waspadalah terhadap tipu daya nafsu dari rasa lapar dan kenyang; karena terkadang rasa lapar yang berlebih lebih buruk akibatnya daripada kekenyangan."
+        },
+        {
+          "id": 24,
+          "shatr_1": "وَاسْتَفْرِغِ الدَّمْعَ مِنْ عَيْنٍ قَدِ امْتَلَأَتْ",
+          "shatr_2": "مِنَ المَحَارِمِ وَالْزَمْ حِمْيَةَ النَّدَمِ",
+          "translation": "Kuraslah air mata penyesalan dari mata yang telah penuh memandang hal-hal haram, dan pegang teguhlah pantangan berupa rasa sesal."
+        },
+        {
+          "id": 25,
+          "shatr_1": "وَخَالِفِ النَّفْسَ وَالشَّيْطَانَ وَاعْصِهِمَا",
+          "shatr_2": "وَإِنْ هُمَا مَحَّضَاكَ النُّصْحَ فَاتَّهِمِ",
+          "translation": "Selisihilah nafsu dan setan serta bantahlah keduanya; meskipun keduanya tampak tulus memberimu nasihat, tetaplah curigai keduanya."
+        },
+        {
+          "id": 26,
+          "shatr_1": "وَلَا تُطِعْ مِنْهُمَا خَصْماً وَلَا حَكَماً",
+          "shatr_2": "فَأَنْتَ تَعْرِفُ كَيْدَ الخَصْمِ وَالحَكَمِ",
+          "translation": "Janganlah engkau menaati keduanya baik sebagai musuh maupun sebagai hakim; karena engkau sungguh mengetahui tipu daya musuh dan hakim semacam itu."
+        },
+        {
+          "id": 27,
+          "shatr_1": "أَسْتَغْفِرُ اللهَ مِنْ قَوْلٍ بِلَا عَمَلٍ",
+          "shatr_2": "لَقَدْ نَسَبْتُ بِهِ نَسْلاً لِذِي عُقُمِ",
+          "translation": "Aku memohon ampun kepada Allah atas ucapan yang tidak disertai pengamalan; sungguh dengannya aku bagaikan menisbatkan keturunan kepada orang yang mandul."
+        },
+        {
+          "id": 28,
+          "shatr_1": "أَمَرْتُكَ الخَيْرَ لَكِنْ مَا ائْتَمَرْتُ بِهِ",
+          "shatr_2": "وَمَا اسْتَقَمْتُ فَمَا قَوْلِي لَكَ اسْتَقِمِ",
+          "translation": "Aku memerintahkanmu berbuat kebaikan padahal aku sendiri tidak menjalankannya, dan aku tidak istiqamah; lalu apa artinya perkataanku kepadamu 'istiqamahlah'?"
+        },
+        {
+          "id": 29,
+          "shatr_1": "وَلَا تَزَوَّدْتُ قَبْلَ المَوْتِ نَافِلَةً",
+          "shatr_2": "وَلَمْ أُصَلِّ سِوَى فَرْضٍ وَلَمْ أَصُمِ",
+          "translation": "Aku pun belum menyiapkan bekal ibadah sunnah sebelum kematian menjemput, dan aku belum shalat maupun berpuasa selain yang wajib saja."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title_ar": "الفَصْلُ الثَّالِثُ: فِي مَدْحِ النَّبِيِّ ﷺ",
+      "title_latin": "Fashl 3: Pujian Kepada Nabi Muhammad SAW",
+      "baits": [
+        {
+          "id": 30,
+          "shatr_1": "ظَلَمْتُ سُنَّةَ مَنْ أَحْيَا الظَّلَامَ إِلَى",
+          "shatr_2": "أَنِ اشْتَكَتْ قَدَمَاهُ الضُّرَّ مِنْ وَرَمِ",
+          "translation": "Aku telah menyia-nyiakan sunnah beliau yang menghidupkan malam hingga kedua telapak kakinya bengkak karena lamanya berdiri shalat."
+        },
+        {
+          "id": 31,
+          "shatr_1": "وَشَدَّ مِنْ سَغَبٍ أَحْشَاءَهُ وَطَوَى",
+          "shatr_2": "تَحْتَ الحِجَارَةِ كَشْحاً مُتْرَفَ الأَدَمِ",
+          "translation": "Beliau mengikat perutnya karena lapar dan melipat pinggangnya yang lembut kulitnya dengan batu pengganjal."
+        },
+        {
+          "id": 32,
+          "shatr_1": "وَرَاوَدَتْهُ الجِبَالُ الشُّمُّ مِنْ ذَهَبٍ",
+          "shatr_2": "عَنْ نَفْسِهِ فَأَرَاهَا أَيَّمَا شَمَمِ",
+          "translation": "Gunung-gunung yang tinggi menjulang menawarkan diri menjadi emas untuk beliau, namun beliau menolaknya dengan keluhuran jiwa yang luar biasa."
+        },
+        {
+          "id": 33,
+          "shatr_1": "وَأَكَّدَتْ زُهْدَهُ فِيهَا ضَرُورَتُهُ",
+          "shatr_2": "إِنَّ الضَّرُورَةَ لَا تَعْدُو عَلَى العِصَمِ",
+          "translation": "Keadaan beliau yang sangat membutuhkan justru menegaskan kezuhudannya atas emas itu; sesungguhnya kebutuhan mendesak tidak akan mengalahkan kesucian diri."
+        },
+        {
+          "id": 34,
+          "shatr_1": "وَكَيْفَ تَدْعُو إِلَى الدُّنْيَا ضَرُورَةُ مَنْ",
+          "shatr_2": "لَوْلَاهُ لَمْ تُخْرَجِ الدُّنْيَا مِنَ العَدَمِ",
+          "translation": "Bagaimana mungkin kebutuhan duniawi dapat memikat beliau, padahal sekiranya bukan karena beliau, dunia ini takkan pernah dikeluarkan dari ketiadaan."
+        },
+        {
+          "id": 35,
+          "shatr_1": "مُحَمَّدٌ سَيِّدُ الكَوْنَيْنِ وَالثَّقَلَيْنِ",
+          "shatr_2": "وَالفَرِيقَيْنِ مِنْ عُرْبٍ وَمِنْ عَجَمِ",
+          "translation": "Nabi Muhammad adalah pemimpin dua alam (dunia dan akhirat), dua golongan makhluk (jin dan manusia), serta dua kelompok (bangsa Arab dan non-Arab)."
+        },
+        {
+          "id": 36,
+          "shatr_1": "نَبِيُّنَا الآمِرُ النَّاهِي فَلَا أَحَدٌ",
+          "shatr_2": "أَبَرَّ فِي قَوْلِ لَا مِنْهُ وَلَا نَعَمِ",
+          "translation": "Nabi kita adalah yang memerintahkan kebaikan dan melarang kemungkaran; tiada seorang pun yang lebih menepati ucapan 'tidak' maupun 'ya' daripada beliau."
+        },
+        {
+          "id": 37,
+          "shatr_1": "هُوَ الحَبِيبُ الَّذِي تُرْجَى شَفَاعَتُهُ",
+          "shatr_2": "لِكُلِّ هَوْلٍ مِنَ الأَهْوَالِ مُقْتَحِمِ",
+          "translation": "Beliaulah sang kekasih Allah yang sangat diharapkan syafaatnya untuk setiap huru-hara besar yang menerjang di hari kiamat."
+        },
+        {
+          "id": 38,
+          "shatr_1": "دَعَا إِلَى اللهِ فَالمُسْتَمْسِكُونَ بِهِ",
+          "shatr_2": "مُسْتَمْسِكُونَ بِحَبْلٍ غَيْرِ مُنْفَصِمِ",
+          "translation": "Beliau menyeru manusia menuju Allah, maka orang-orang yang berpegang teguh kepada beliau berarti berpegang pada tali yang tidak akan pernah putus."
+        },
+        {
+          "id": 39,
+          "shatr_1": "فَاقَ النَّبِيِّينَ فِي خَلْقٍ وَفِي خُلُقٍ",
+          "shatr_2": "وَلَمْ يُدَانُوهُ فِي عِلْمٍ وَلَا كَرَمِ",
+          "translation": "Beliau mengungguli seluruh para nabi dalam rupa dan akhlak, dan mereka tidak ada yang menyamainya dalam ilmu maupun kemuliaan."
+        },
+        {
+          "id": 40,
+          "shatr_1": "وَكُلُّهُمْ مِنْ رَسُولِ اللهِ مُلْتَمِسٌ",
+          "shatr_2": "غَرْفاً مِنَ البَحْرِ أَوْ رَشْفاً مِنَ الدِّيَمِ",
+          "translation": "Semuanya memohon dan menimba dari Rasulullah SAW, sekadar satu cidukan dari lautan atau seteguk dari hujan yang deras."
+        },
+        {
+          "id": 41,
+          "shatr_1": "وَوَاقِفُونَ لَدَيْهِ عِنْدَ حَدِّهِمِ",
+          "shatr_2": "مِنْ نُقْطَةِ العِلْمِ أَوْ مِنْ شَكْلَةِ الحِكَمِ",
+          "translation": "Mereka berdiri di hadapan beliau sesuai kadar mereka masing-masing, bagaikan satu titik ilmu atau satu baris harakat hikmah."
+        },
+        {
+          "id": 42,
+          "shatr_1": "فَهْوَ الَّذِي تَمَّ مَعْنَاهُ وَصُورَتُهُ",
+          "shatr_2": "ثُمَّ اصْطَفَاهُ حَبِيباً بَارِئُ النَّسَمِ",
+          "translation": "Beliaulah insan yang telah sempurna batin dan lahirnya, kemudian Allah Pencipta seluruh makhluk memilihnya sebagai kekasih."
+        },
+        {
+          "id": 43,
+          "shatr_1": "مُنَزَّهٌ عَنْ شَرِيكٍ فِي مَحَاسِنِهِ",
+          "shatr_2": "فَجَوْهَرُ الحُسْنِ فِيهِ غَيْرُ مُنْقَسِمِ",
+          "translation": "Beliau bersih dari sekutu dalam segala kebaikannya, karena inti kesempurnaan keindahan dalam dirinya tidak terbagi-bagi."
+        },
+        {
+          "id": 44,
+          "shatr_1": "دَعْ مَا ادَّعَتْهُ النَّصَارَى فِي نَبِيِّهِمِ",
+          "shatr_2": "وَاحْكُمْ بِمَا شِئْتَ مَدْحاً فِيهِ وَاحْتَكِمِ",
+          "translation": "Tinggalkanlah pengakuan melampaui batas kaum Nasrani terhadap nabi mereka, lalu sanjunglah Nabi Muhammad sekehendakmu dalam pujian yang benar."
+        },
+        {
+          "id": 45,
+          "shatr_1": "فَانْسُبْ إِلَى ذَاتِهِ مَا شِئْتَ مِنْ شَرَفٍ",
+          "shatr_2": "وَانْسُبْ إِلَى قَدْرِهِ مَا شِئْتَ مِنْ عِظَمِ",
+          "translation": "Sandarkanlah kepada pribadi beliau segala kemuliaan yang engkau kehendaki, dan sandarkanlah kepada kedudukan beliau segala keagungan yang engkau mau."
+        },
+        {
+          "id": 46,
+          "shatr_1": "فَإِنَّ فَضْلَ رَسُولِ اللهِ لَيْسَ لَهُ",
+          "shatr_2": "حَدٌّ فَيُعْرِبَ عَنْهُ نَاطِقٌ بِفَمِ",
+          "translation": "Karena keutamaan Rasulullah SAW tidak memiliki batas yang mampu diungkapkan oleh lisan siapa pun."
+        },
+        {
+          "id": 47,
+          "shatr_1": "لَوْ نَاسَبَتْ قَدْرَهُ آيَاتُهُ عِظَماً",
+          "shatr_2": "أَحْيَا اسْمُهُ حِينَ يُدْعَى دَارِسَ الرِّمَمِ",
+          "translation": "Sekiranya mukjizat beliau setara dengan keagungan derajatnya, niscaya sekadar menyebut namanya saja sudah dapat menghidupkan tulang-belulang yang hancur."
+        },
+        {
+          "id": 48,
+          "shatr_1": "لَمْ يَمْتَحِنَّا بِمَا تَعْيَا العُقُولُ بِهِ",
+          "shatr_2": "حِرْصاً عَلَيْنَا فَلَمْ نَرْتَبْ وَلَمْ نَهِمِ",
+          "translation": "Beliau tidak menguji kita dengan ajaran yang tak terjangkau akal karena besarnya kasih sayang kepada kita, sehingga kita tidak ragu dan tidak bingung."
+        },
+        {
+          "id": 49,
+          "shatr_1": "أَعْيَا الوَرَى فَهْمُ مَعْنَاهُ فَلَيْسَ يُرَى",
+          "shatr_2": "فِي القُرْبِ وَالبُعْدِ فِيهِ غَيْرُ مُنْفَحِمِ",
+          "translation": "Seluruh makhluk tak kuasa memahami hakikat beliau sepenuhnya; baik dari dekat maupun jauh tak seorang pun sanggup menggambarkannya selain terdiam kagum."
+        },
+        {
+          "id": 50,
+          "shatr_1": "كَالشَّمْسِ تَظْهَرُ لِلْعَيْنَيْنِ مِنْ بُعُدٍ",
+          "shatr_2": "صَغِيرَةً وَتُكِلُّ الطَّرْفَ مِنْ أَمَمِ",
+          "translation": "Bagaikan matahari yang tampak kecil bagi kedua mata dari kejauhan, namun menyilaukan pandangan apabila dilihat dari jarak dekat."
+        },
+        {
+          "id": 51,
+          "shatr_1": "وَكَيْفَ يُدْرِكُ فِي الدُّنْيَا حَقِيقَتَهُ",
+          "shatr_2": "قَوْمٌ نِيَامٌ تَسَلَّوْا عَنْهُ بِالحُلُمِ",
+          "translation": "Bagaimana mungkin hakikat beliau di dunia ini dapat dipahami oleh kaum yang tertidur pulas dan hanya merasa puas dengan mimpi-mimpi?"
+        },
+        {
+          "id": 52,
+          "shatr_1": "فَمَبْلَغُ العِلْمِ فِيهِ أَنَّهُ بَشَرٌ",
+          "shatr_2": "وَأَنَّهُ خَيْرُ خَلْقِ اللهِ كُلِّهِمِ",
+          "translation": "Puncak pengetahuan tentang beliau adalah bahwa beliau seorang manusia, dan sesungguhnya beliau adalah sebaik-baik seluruh makhluk Allah."
+        },
+        {
+          "id": 53,
+          "shatr_1": "وَكُلُّ آيٍ أَتَى الرُّسْلُ الكِرَامُ بِهَا",
+          "shatr_2": "فَإِنَّمَا اتَّصَلَتْ مِنْ نُورِهِ بِهِمِ",
+          "translation": "Setiap mukjizat yang dibawa oleh para rasul yang mulia hanyalah bersambung dan memancar kepada mereka dari cahaya beliau."
+        },
+        {
+          "id": 54,
+          "shatr_1": "فَإِنَّهُ شَمْسُ فَضْلٍ هُمْ كَوَاكِبُهَا",
+          "shatr_2": "يُظْهِرْنَ أَنْوَارَهَا لِلنَّاسِ فِي الظُّلَمِ",
+          "translation": "Sesungguhnya beliau adalah matahari keutamaan sedangkan para nabi itu bintang-bintangnya, yang menampakkan cahayanya bagi manusia di kegelapan malam."
+        },
+        {
+          "id": 55,
+          "shatr_1": "أَكْرِمْ بِخَلْقِ نَبِيٍّ زَانَهُ خُلُقٌ",
+          "shatr_2": "بِالحُسْنِ مُشْتَمِلٌ بِالبِشْرِ مُتَّسِمِ",
+          "translation": "Alangkah mulianya rupa seorang nabi yang dihiasi akhlak terpuji, diliputi keindahan, dan bercirikan wajah penuh senyum kegembiraan."
+        },
+        {
+          "id": 56,
+          "shatr_1": "كَالزَّهْرِ فِي تَرَفٍ وَالبَدْرِ فِي شَرَفٍ",
+          "shatr_2": "وَالبَحْرِ فِي كَرَمٍ وَالدَّهْرِ فِي هِمَمِ",
+          "translation": "Bagaikan bunga dalam kelembutannya, bulan purnama dalam keluhurannya, lautan dalam kedermawanannya, dan sepanjang masa dalam ketinggian cita-citanya."
+        },
+        {
+          "id": 57,
+          "shatr_1": "كَأَنَّهُ وَهْوَ فَرْدٌ مِنْ جَلَالَتِهِ",
+          "shatr_2": "فِي عَسْكَرٍ حِينَ تَلْقَاهُ وَفِي حَشَمِ",
+          "translation": "Seolah-olah beliau meski seorang diri, karena wibawa keagungannya tampak dikawal oleh bala tentara besar dan para pengiring ketika engkau menjumpainya."
+        },
+        {
+          "id": 58,
+          "shatr_1": "كَأَنَّمَا اللُّؤْلُؤُ المَكْنُونُ فِي صَدَفٍ",
+          "shatr_2": "مِنْ مَعْدِنَيْ مَنْطِقٍ مِنْهُ وَمُبْتَسَمِ",
+          "translation": "Bagaikan mutiara indah yang tersimpan di dalam kerangnya, yang berasal dari dua sumber tambang: tutur kata beliau dan senyumannya."
+        },
+        {
+          "id": 59,
+          "shatr_1": "لَا طِيبَ يَعْدِلُ تُرْباً ضَمَّ أَعْظُمَهُ",
+          "shatr_2": "طُوبَى لِمُنْتَشِقٍ مِنْهُ وَمُلْتَثِمِ",
+          "translation": "Tiada wewangian yang menandingi tanah makam yang memeluk jasad mulianya; sungguh beruntung orang yang menghirup harumnya dan menciumnya."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title_ar": "الفَصْلُ الرَّابِعُ: فِي مَوْلِدِهِ ﷺ",
+      "title_latin": "Fashl 4: Kelahiran Nabi Muhammad SAW",
+      "baits": [
+        {
+          "id": 60,
+          "shatr_1": "أَبَانَ مَوْلِدُهُ عَنْ طِيبِ عُنْصُرِهِ",
+          "shatr_2": "يَا طِيبَ مُبْتَدَإٍ مِنْهُ وَمُخْتَتَمِ",
+          "translation": "Kelahiran beliau telah menampakkan kesucian asal-usulnya; alangkah indahnya permulaan hidup dan akhir hayat beliau."
+        },
+        {
+          "id": 61,
+          "shatr_1": "يَوْمٌ تَفَرَّسَ فِيهِ الفُرْسُ أَنَّهُمُ",
+          "shatr_2": "قَدْ أُنْذِرُوا بِحُلُولِ البُؤْسِ وَالنِّقَمِ",
+          "translation": "Hari ketika bangsa Persia membaca firasat bahwa mereka telah diperingatkan akan datangnya malapetaka dan kehancuran."
+        },
+        {
+          "id": 62,
+          "shatr_1": "وَبَاتَ إِيوَانُ كِسْرَى وَهْوَ مُنْصَدِعٌ",
+          "shatr_2": "كَشَمْلِ أَصْحَابِ كِسْرَى غَيْرَ مُلْتَئِمِ",
+          "translation": "Pada malam itu istana Kisra terbelah retak, bagaikan persatuan para pengikut Kisra yang tercerai-berai takkan pernah bersatu lagi."
+        },
+        {
+          "id": 63,
+          "shatr_1": "وَالنَّارُ خَامِدَةُ الأَنْفَاسِ مِنْ أَسَفٍ",
+          "shatr_2": "عَلَيْهِ وَالنَّهْرُ سَاهِي العَيْنِ مِنْ سَدَمِ",
+          "translation": "Api sesembahan Majusi padam seketika karena duka, dan sungai mereka pun kering terhenti alirannya karena kesedihan."
+        },
+        {
+          "id": 64,
+          "shatr_1": "وَسَاءَ سَاوَةَ أَنْ غَاضَتْ بُحَيْرَتُهَا",
+          "shatr_2": "وَرُدَّ وَارِدُهَا بِالغَيْظِ حِينَ ظَمِي",
+          "translation": "Penduduk negeri Sawah bersedih karena danaunya surut mengering, dan orang yang hendak minum kembali dengan marah dalam keadaan dahaga."
+        },
+        {
+          "id": 65,
+          "shatr_1": "كَأَنَّ بِالنَّارِ مَا بِالمَاءِ مِنْ بَلَلٍ",
+          "shatr_2": "حُزْناً وَبِالمَاءِ مَا بِالنَّارِ مِنْ ضَرَمِ",
+          "translation": "Seakan-akan pada api terdapat sifat dinginnya air karena sedih, dan pada air terdapat sifat panasnya api yang membara."
+        },
+        {
+          "id": 66,
+          "shatr_1": "وَالجِنُّ تَهْتِفُ وَالأَنْوَارُ سَاطِعَةٌ",
+          "shatr_2": "وَالحَقُّ يَظْهَرُ مِنْ مَعْنىً وَمِنْ كَلِمِ",
+          "translation": "Bangsa jin berseru mengabarkan dan cahaya-cahaya memancar terang, sementara kebenaran tampak nyata lewat makna maupun kata-kata."
+        },
+        {
+          "id": 67,
+          "shatr_1": "عَمُوا وَصَمُّوا فَإِعْلَانُ البَشَائِرِ لَمْ",
+          "shatr_2": "تُسْمَعْ وَبَارِقَةُ الإِنْذَارِ لَمْ تُشَمِ",
+          "translation": "Mereka buta dan tuli, sehingga pengumuman kabar gembira itu tidak terdengar dan kilatan peringatan tidak dilihat."
+        },
+        {
+          "id": 68,
+          "shatr_1": "مِنْ بَعْدِ مَا أَخْبَرَ الأَقْوَامَ كَاهِنُهُمْ",
+          "shatr_2": "بِأَنَّ دِينَهُمُ المُعْوَجَّ لَمْ يَقُمِ",
+          "translation": "Setelah para dukun mereka memberi tahu kaumnya bahwa agama mereka yang menyimpang itu tidak akan bertahan tegak lagi."
+        },
+        {
+          "id": 69,
+          "shatr_1": "وَبَعْدَ مَا عَايَنُوا فِي الأُفْقِ مِنْ شُهُبٍ",
+          "shatr_2": "مُنْقَضَّةٍ وَفْقَ مَا فِي الأَرْضِ مِنْ صَنَمِ",
+          "translation": "Dan setelah mereka menyaksikan langsung di cakrawala bintang-bintang meluncur jatuh berbarengan dengan tumbangnya berhala di bumi."
+        },
+        {
+          "id": 70,
+          "shatr_1": "حَتَّى غَدَا عَنْ طَرِيقِ الوَحْيِ مُنْهَزِمٌ",
+          "shatr_2": "مِنَ الشَّيَاطِينِ يَقْفُو إِثْرَ مُنْهَزِمِ",
+          "translation": "Hingga para setan lari tunggang-langgang menjauh dari jalur turunnya wahyu, saling menyusul satu sama lain dalam kekalahan."
+        },
+        {
+          "id": 71,
+          "shatr_1": "كَأَنَّهُمْ هَرَباً أَبْطَالُ أَبْرَهَةٍ",
+          "shatr_2": "أَوْ عَسْكَرٌ بِالحَصَى مِنْ رَاحَتَيْهِ رُمِي",
+          "translation": "Dalam pelariannya mereka bagaikan tentara Abrahah yang hancur, atau pasukan musuh yang dilempari kerikil dari kedua telapak tangan Nabi."
+        },
+        {
+          "id": 72,
+          "shatr_1": "نَبْذاً بِهِ بَعْدَ تَسْبِيحٍ بِبَطْنِهِمَا",
+          "shatr_2": "نَبْذَ المُسَبِّحِ مِنْ أَحْشَاءِ مُلْتَقِمِ",
+          "translation": "Kerikil yang dilemparkan setelah bertasbih di dalam kedua telapak tangannya, bagaikan terlemparnya Nabi Yunus yang bertasbih dari perut ikan paus."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title_ar": "الفَصْلُ الخَامِسُ: فِي مُعْجِزَاتِهِ ﷺ",
+      "title_latin": "Fashl 5: Mukjizat-Mukjizat Nabi SAW",
+      "baits": [
+        {
+          "id": 73,
+          "shatr_1": "جَاءَتْ لِدَعْوَتِهِ الأَشْجَارُ سَاجِدَةً",
+          "shatr_2": "تَمْشِي إِلَيْهِ عَلَى سَاقٍ بِلَا قَدَمِ",
+          "translation": "Pepohonan datang memenuhi panggilan beliau sambil bersujud, berjalan menghampirinya dengan batang tanpa kaki."
+        },
+        {
+          "id": 74,
+          "shatr_1": "كَأَنَّمَا سَطَرَتْ سَطْراً لِمَا كَتَبَتْ",
+          "shatr_2": "فُرُوعُهَا مِنْ بَدِيعِ الخَطِّ بِاللَّقَمِ",
+          "translation": "Seakan-akan pepohonan itu menuliskan garis lurus lewat ranting-rantingnya dengan tulisan indah di sepanjang jalan yang dilaluinya."
+        },
+        {
+          "id": 75,
+          "shatr_1": "مِثْلَ الغَمَامَةِ أَنَّى سَارَ سَائِرَةً",
+          "shatr_2": "تَقِيهِ حَرَّ وَطِيسٍ لِلْهَجِيرِ حَمِي",
+          "translation": "Seperti gumpalan awan yang selalu berjalan mengikuti ke mana pun beliau pergi, menaunginya dari panas terik siang yang membakar."
+        },
+        {
+          "id": 76,
+          "shatr_1": "أَقْسَمْتُ بِالقَمَرِ المُنْشَقِّ إِنَّ لَهُ",
+          "shatr_2": "مِنْ قَلْبِهِ نِسْبَةً مَبْرُورَةَ القَسَمِ",
+          "translation": "Aku bersumpah demi bulan yang terbelah dua, sungguh ia memiliki pertalian suci dengan hati beliau yang membenarkan sumpah ini."
+        },
+        {
+          "id": 77,
+          "shatr_1": "وَمَا حَوَى الغَارُ مِنْ خَيْرٍ وَمِنْ كَرَمِ",
+          "shatr_2": "وَكُلُّ طَرْفٍ مِنَ الكُفَّارِ عَنْهُ عَمِي",
+          "translation": "Dan demi segala kebaikan serta kemuliaan yang dikandung oleh Gua Tsur, ketika seluruh pandangan kaum kafir dibutakan darinya."
+        },
+        {
+          "id": 78,
+          "shatr_1": "فَالصِّدْقُ فِي الغَارِ وَالصِّدِّيقُ لَمْ يَرِمَا",
+          "shatr_2": "وَهُمْ يَقُولُونَ مَا بِالغَارِ مِنْ أَرِمِ",
+          "translation": "Sang Pembawa Kebenaran (Nabi) dan Ash-Shiddiq (Abu Bakar) berada di dalam gua tak beranjak, sementara kaum kafir berkata 'tak ada seorang pun di dalam gua'."
+        },
+        {
+          "id": 79,
+          "shatr_1": "ظَنُّوا الحَمَامَ وَظَنُّوا العَنْكَبُوتَ عَلَى",
+          "shatr_2": "خَيْرِ البَرِيَّةِ لَمْ تَنْسُجْ وَلَمْ تَحُمِ",
+          "translation": "Mereka mengira burung merpati tidak bertelur dan laba-laba tidak merajut sarangnya di pintu gua untuk melindungi sebaik-baik makhluk."
+        },
+        {
+          "id": 80,
+          "shatr_1": "وِقَايَةُ اللهِ أَغْنَتْ عَنْ مُضَاعَفَةٍ",
+          "shatr_2": "مِنَ الدُّرُوعِ وَعَنْ عَالٍ مِنَ الأُطُمِ",
+          "translation": "Perlindungan Allah sudah mencukupi beliau dari baju besi berlapis ganda dan dari benteng-benteng yang menjulang tinggi."
+        },
+        {
+          "id": 81,
+          "shatr_1": "مَا سَامَنِي الدَّهْرُ ضَيْماً وَاسْتَجَرْتُ بِهِ",
+          "shatr_2": "إِلَّا وَنِلْتُ جِوَاراً مِنْهُ لَمْ يُضَمِ",
+          "translation": "Tidaklah masa menimpakan kezaliman kepadaku lalu aku berlindung kepada beliau, melainkan aku memperoleh perlindungan darinya yang tak tersentuh bahaya."
+        },
+        {
+          "id": 82,
+          "shatr_1": "وَلَا الْتَمَسْتُ غِنَى الدَّارَيْنِ مِنْ يَدِهِ",
+          "shatr_2": "إِلَّا اسْتَلَمْتُ النَّدَى مِنْ خَيْرِ مُسْتَلَمِ",
+          "translation": "Dan tidaklah aku memohon kekayaan dunia dan akhirat melalui perantara tangannya, melainkan aku menerima limpahan anugerah dari sebaik-baik pemberi."
+        },
+        {
+          "id": 83,
+          "shatr_1": "لَا تُنْكِرِ الوَحْيَ مِنْ رُؤْيَاهُ إِنَّ لَهُ",
+          "shatr_2": "قَلْباً إِذَا نَامَتِ العَيْنَانِ لَمْ يَنَمِ",
+          "translation": "Janganlah engkau mengingkari wahyu yang datang lewat mimpi beliau; sesungguhnya beliau memiliki hati yang tidak pernah tidur meski kedua matanya terpejam."
+        },
+        {
+          "id": 84,
+          "shatr_1": "وَذَاكَ حِينَ بُلُوغٍ مِنْ نُبُوَّتِهِ",
+          "shatr_2": "فَلَيْسَ يُنْكَرُ فِيهِ حَالُ مُحْتَلِمِ",
+          "translation": "Hal itu terjadi ketika tercapai kematangan kenabian beliau, maka tidak layak diingkari keadaan beliau dalam bermimpi."
+        },
+        {
+          "id": 85,
+          "shatr_1": "تَبَارَكَ اللهُ مَا وَحْيٌ بِمُكْتَسَبٍ",
+          "shatr_2": "وَلَا نَبِيٌّ عَلَى غَيْبٍ بِمُتَّهَمِ",
+          "translation": "Maha Suci Allah, wahyu bukanlah sesuatu yang dapat diusahakan sendiri, dan seorang nabi tidak pantas dituduh berdusta atas perkara gaib."
+        },
+        {
+          "id": 86,
+          "shatr_1": "كَمْ أَبْرَأَتْ وَصِباً بِاللَّمْسِ رَاحَتُهُ",
+          "shatr_2": "وَأَطْلَقَتْ أَرِباً مِنْ رِبْقَةِ اللَّمَمِ",
+          "translation": "Betapa banyak orang sakit menahun sembuh berkat usapan telapak tangan beliau, dan orang terikat gangguan jiwa terbebas dari belenggunya."
+        },
+        {
+          "id": 87,
+          "shatr_1": "وَأَحْيَتِ السَّنَةَ الشَّهْبَاءَ دَعْوَتُهُ",
+          "shatr_2": "حَتَّى حَكَتْ غُرَّةً فِي الأَعْصُرِ الدُّهُمِ",
+          "translation": "Doa beliau menghidupkan kembali tahun paceklik yang kering kerontang, hingga tampak bagai titik putih bercahaya di tengah zaman yang gelap."
+        },
+        {
+          "id": 88,
+          "shatr_1": "بِعَارِضٍ جَادَ أَوْ خِلْتَ البِطَاحَ بِهَا",
+          "shatr_2": "سَيْباً مِنَ اليَمِّ أَوْ سَيْلاً مِنَ العَرِمِ",
+          "translation": "Dengan awan hujan lebat sehingga engkau menyangka lembah-lembah itu dialiri luapan laut atau banjir besar bendungan Ma'rib."
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title_ar": "الفَصْلُ السَّادِسُ: فِي القُرْآنِ الكَرِيمِ وَمَدْحِهِ",
+      "title_latin": "Fashl 6: Kemuliaan Al-Qur'an Al-Karim",
+      "baits": [
+        {
+          "id": 89,
+          "shatr_1": "دَعْنِي وَوَصْفِيَ آيَاتٍ لَهُ ظَهَرَتْ",
+          "shatr_2": "ظُهُورَ نَارِ القِرَى لَيْلاً عَلَى عَلَمِ",
+          "translation": "Biarkanlah aku menuturkan ayat-ayat mukjizat beliau yang tampak jelas, bagaikan nyala api jamuan tamu di malam hari di atas puncak gunung."
+        },
+        {
+          "id": 90,
+          "shatr_1": "فَالدُّرُّ يَزْدَادُ حُسْناً وَهْوَ مُنْتَظِمٌ",
+          "shatr_2": "وَلَيْسَ يَنْقُصُ قَدْراً غَيْرَ مُنْتَظِمِ",
+          "translation": "Mutiara semakin bertambah keindahannya ketika tersusun rapi menjadi kalung, namun nilainya sama sekali tidak berkurang meski belum terangkai."
+        },
+        {
+          "id": 91,
+          "shatr_1": "فَمَا تَطَاوُلُ آمَالِ المَدِيحِ إِلَى",
+          "shatr_2": "مَا فِيهِ مِنْ كَرَمِ الأَخْلَاقِ وَالشِّيَمِ",
+          "translation": "Maka tidak akan pernah sampai jangkauan pujian setinggi apa pun kepada apa yang ada dalam diri beliau berupa kemuliaan akhlak dan budi pekerti."
+        },
+        {
+          "id": 92,
+          "shatr_1": "آيَاتُ حَقٍّ مِنَ الرَّحْمَنِ مُحْدَثَةٌ",
+          "shatr_2": "قَدِيمَةٌ صِفَةُ المَوْصُوفِ بِالقِدَمِ",
+          "translation": "Ayat-ayat kebenaran dari Allah Yang Maha Pengasih yang turun baru secara berangsur, namun hakikatnya qadim sebagai sifat Dzat Yang Maha Terdahulu."
+        },
+        {
+          "id": 93,
+          "shatr_1": "لَمْ تَقْتَرِنْ بِزَمَانٍ وَهْيَ تُخْبِرُنَا",
+          "shatr_2": "عَنِ المَعَادِ وَعَنْ عَادٍ وَعَنْ إِرَمِ",
+          "translation": "Kalam itu tidak terikat oleh ruang waktu, padahal ia mengabarkan kepada kita tentang hari akhir, kaum 'Ad, dan negeri Iram."
+        },
+        {
+          "id": 94,
+          "shatr_1": "دَامَتْ لَدَيْنَا فَفَاقَتْ كُلَّ مُعْجِزَةٍ",
+          "shatr_2": "مِنَ النَّبِيِّينَ إِذْ جَاءَتْ وَلَمْ تَدُمِ",
+          "translation": "Ia kekal abadi di sisi kita, sehingga mengungguli setiap mukjizat para nabi terdahulu yang datang sebentar lalu tidak kekal."
+        },
+        {
+          "id": 95,
+          "shatr_1": "مُحْكَمَاتٌ فَمَا يُبْقِينَ مِنْ شُبَهٍ",
+          "shatr_2": "لِذِي شِقَاقٍ وَمَا تَبْغِينَ مِنْ حَكَمِ",
+          "translation": "Ayat-ayatnya kukuh dan jelas sehingga tak menyisakan keraguan bagi para penentang, serta tidak memerlukan hakim lain untuk membenarkannya."
+        },
+        {
+          "id": 96,
+          "shatr_1": "مَا حُورِبَتْ قَطُّ إِلَّا عَادَ مِنْ حَرَبٍ",
+          "shatr_2": "أَعْدَى الأَعَادِي إِلَيْهَا مُلْقِيَ السَّلَمِ",
+          "translation": "Tidak pernah Al-Qur'an diperangi melainkan musuhnya yang paling keras pun kembali dari peperangan itu sambil menyerah dan tunduk."
+        },
+        {
+          "id": 97,
+          "shatr_1": "رَدَّتْ بَلَاغَتُهَا دَعْوَى مُعَارِضِهَا",
+          "shatr_2": "رَدَّ الغَيُورِ يَدَ الجَانِي عَنِ الحُرَمِ",
+          "translation": "Keindahan bahasanya mematahkan tantangan para penentangnya, bagaikan seorang penjaga kehormatan menepis tangan penjahat dari keluarganya."
+        },
+        {
+          "id": 98,
+          "shatr_1": "لَهَا مَعَانٍ كَمَوْجِ البَحْرِ فِي مَدَدٍ",
+          "shatr_2": "وَفَوْقَ جَوْهَرِهِ فِي الحُسْنِ وَالقِيَمِ",
+          "translation": "Ia memiliki samudra makna yang terus mengalir bak ombak laut, dan lebih tinggi daripada mutiara lautan dalam keindahan maupun nilainya."
+        },
+        {
+          "id": 99,
+          "shatr_1": "فَمَا تُعَدُّ وَلَا تُحْصَى عَجَائِبُهَا",
+          "shatr_2": "وَلَا تُسَامُ عَلَى الإِكْثَارِ بِالسَّأَمِ",
+          "translation": "Keajaiban-keajaibannya tak terhitung dan tak terhingga, serta tidak pernah menimbulkan rasa bosan betapa pun sering diulang-ulang membacanya."
+        },
+        {
+          "id": 100,
+          "shatr_1": "قَرَّتْ بِهَا عَيْنُ قَارِيهَا فَقُلْتُ لَهُ",
+          "shatr_2": "لَقَدْ ظَفِرْتَ بِحَبْلِ اللهِ فَاعْتَصِمِ",
+          "translation": "Sejuk tenteram hati dan mata pembacanya, maka kukatakan kepadanya: 'Sungguh engkau telah meraih tali Allah, maka berpegang teguhlah padanya'."
+        },
+        {
+          "id": 101,
+          "shatr_1": "إِنْ تَتْلُهَا خِيفَةً مِنْ حَرِّ نَارِ لَظَى",
+          "shatr_2": "أَطْفَأْتَ حَرَّ لَظَى مِنْ وِرْدِهَا الشَّبِمِ",
+          "translation": "Apabila engkau membacanya karena takut akan panasnya api neraka Lazha, niscaya engkau memadamkan panasnya dengan kesegaran mata air Al-Qur'an."
+        },
+        {
+          "id": 102,
+          "shatr_1": "كَأَنَّهَا الحَوْضُ تَبْيَضُّ الوُجُوهُ بِهِ",
+          "shatr_2": "مِنَ العُصَاةِ وَقَدْ جَاؤُوهُ كَالحُمَمِ",
+          "translation": "Seakan-akan ia adalah telaga yang memutihkan wajah para pendosa yang mendatanginya dalam keadaan menghitam bagai arang."
+        },
+        {
+          "id": 103,
+          "shatr_1": "وَكَالصِّرَاطِ وَكَالمِيزَانِ مَعْدِلَةً",
+          "shatr_2": "فَالقِسْطُ مِنْ غَيْرِهَا فِي النَّاسِ لَمْ يَقُمِ",
+          "translation": "Ia bagaikan shirath (jalan lurus) dan mizan (timbangan) dalam keadilannya; keadilan sejati di tengah manusia takkan tegak tanpa Al-Qur'an."
+        },
+        {
+          "id": 104,
+          "shatr_1": "لَا تَعْجَبَنْ لِحَسُودٍ رَاحَ يُنْكِرُهَا",
+          "shatr_2": "تَجَاهُلاً وَهْوَ عَيْنُ الحَاذِقِ الفَهِمِ",
+          "translation": "Janganlah engkau heran terhadap orang pendengki yang mengingkarinya pura-pura bodoh, padahal ia sendiri orang yang cerdas dan paham."
+        },
+        {
+          "id": 105,
+          "shatr_1": "قَدْ تُنْكِرُ العَيْنُ ضَوْءَ الشَّمْسِ مِنْ رَمَدٍ",
+          "shatr_2": "وَيُنْكِرُ الفَمُ طَعْمَ المَاءِ مِنْ سَقَمِ",
+          "translation": "Terkadang mata mengingkari cahaya matahari karena sakit mata, dan mulut mengingkari segarnya rasa air tawar karena sedang sakit."
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title_ar": "الفَصْلُ السَّابِعُ: فِي إِسْرَائِهِ وَمِعْرَاجِهِ ﷺ",
+      "title_latin": "Fashl 7: Isra' dan Mi'raj Nabi SAW",
+      "baits": [
+        {
+          "id": 106,
+          "shatr_1": "يَا خَيْرَ مَنْ يَمَّمَ العَافُونَ سَاحَتَهُ",
+          "shatr_2": "سَعْياً وَفَوْقَ مُتُونِ الأَيْنُقِ الرُّسُمِ",
+          "translation": "Wahai sebaik-baik insan yang halamannya dituju oleh para peminta pertolongan, baik dengan berjalan kaki maupun di atas punggung unta yang cepat."
+        },
+        {
+          "id": 107,
+          "shatr_1": "وَمَنْ هُوَ الآيَةُ الكُبْرَى لِمُعْتَبِرٍ",
+          "shatr_2": "وَمَنْ هُوَ النِّعْمَةُ العُظْمَى لِمُغْتَنِمِ",
+          "translation": "Dan wahai sosok yang merupakan tanda kekuasaan terbesar bagi orang yang mengambil pelajaran, serta nikmat teragung bagi orang yang memanfaatkannya."
+        },
+        {
+          "id": 108,
+          "shatr_1": "سَرَيْتَ مِنْ حَرَمٍ لَيْلاً إِلَى حَرَمِ",
+          "shatr_2": "كَمَا سَرَى البَدْرُ فِي دَاجٍ مِنَ الظُّلَمِ",
+          "translation": "Engkau melakukan perjalanan malam dari Tanah Haram (Makkah) menuju Tanah Haram (Baitul Maqdis), bagaikan bulan purnama melintas di gelapnya malam."
+        },
+        {
+          "id": 109,
+          "shatr_1": "وَبِتَّ تَرْقَى إِلَى أَنْ نِلْتَ مَنْزِلَةً",
+          "shatr_2": "مِنْ قَابِ قَوْسَيْنِ لَمْ تُدْرَكْ وَلَمْ تُرَمِ",
+          "translation": "Di malam itu engkau naik menembus langit hingga mencapai kedudukan 'sejarak dua busur panah' yang belum pernah diraih maupun diimpikan siapa pun."
+        },
+        {
+          "id": 110,
+          "shatr_1": "وَقَدَّمَتْكَ جَمِيعُ الأَنْبِيَاءِ بِهَا",
+          "shatr_2": "وَالرُّسْلِ تَقْدِيمَ مَخْدُومٍ عَلَى خَدَمِ",
+          "translation": "Seluruh nabi dan rasul mendahulukanmu sebagai imam di sana, sebagaimana didahulukannya tuan yang mulia atas para pengiringnya."
+        },
+        {
+          "id": 111,
+          "shatr_1": "وَأَنْتَ تَخْتَرِقُ السَّبْعَ الطِّبَاقَ بِهِمْ",
+          "shatr_2": "فِي مَوْكِبٍ كُنْتَ فِيهِ صَاحِبَ العَلَمِ",
+          "translation": "Engkau menembus tujuh lapis langit bersama rombongan para malaikat dan nabi dalam arak-arakan agung di mana engkaulah pemegang benderanya."
+        },
+        {
+          "id": 112,
+          "shatr_1": "حَتَّى إِذَا لَمْ تَدَعْ شَأْواً لِمُسْتَبِقٍ",
+          "shatr_2": "مِنَ الدُّنُوِّ وَلَا مَرْقًى لِمُسْتَنِمِ",
+          "translation": "Hingga tiada lagi engkau sisakan puncak kedekatan bagi siapa pun yang berlomba, dan tiada lagi tangga ketinggian bagi siapa pun yang mendaki."
+        },
+        {
+          "id": 113,
+          "shatr_1": "خَفَضْتَ كُلَّ مَقَامٍ بِالإِضَافَةِ إِذْ",
+          "shatr_2": "نُودِيتَ بِالرَّفْعِ مِثْلَ المُفْرَدِ العَلَمِ",
+          "translation": "Semua kedudukan lain menjadi rendah bila dibandingkan denganmu ketika engkau dipanggil menuju tempat tertinggi sebagai insan tunggal termulia."
+        },
+        {
+          "id": 114,
+          "shatr_1": "كَيْمَا تَفُوزَ بِوَصْلٍ أَيِّ مُسْتَتِرٍ",
+          "shatr_2": "عَنِ العُيُونِ وَسِرٍّ أَيِّ مُكْتَتَمِ",
+          "translation": "Agar engkau beruntung meraih perjumpaan yang tersembunyi dari segala pandangan makhluk dan menerima rahasia yang amat terjaga."
+        },
+        {
+          "id": 115,
+          "shatr_1": "فَحُزْتَ كُلَّ فَخَارٍ غَيْرَ مُشْتَرَكٍ",
+          "shatr_2": "وَجُزْتَ كُلَّ مَقَامٍ غَيْرَ مُزْدَحَمِ",
+          "translation": "Maka engkau meraih setiap kemuliaan tanpa ada sekutu yang menyaingi, dan melampaui setiap maqam tanpa ada seorang pun yang berdesakan di sana."
+        },
+        {
+          "id": 116,
+          "shatr_1": "وَجَلَّ مِقْدَارُ مَا وُلِّيتَ مِنْ رُتَبٍ",
+          "shatr_2": "وَعَزَّ إِدْرَاكُ مَا أُولِيتَ مِنْ نِعَمِ",
+          "translation": "Sungguh agung derajat kemuliaan yang dianugerahkan kepadamu, dan tak terjangkau akal untuk memahami besarnya nikmat yang kau terima."
+        },
+        {
+          "id": 117,
+          "shatr_1": "بُشْرَى لَنَا مَعْشَرَ الإِسْلَامِ إِنَّ لَنَا",
+          "shatr_2": "مِنَ العِنَايَةِ رُكْناً غَيْرَ مُنْهَدِمِ",
+          "translation": "Kabar gembira bagi kita umat Islam! Sungguh kita memiliki sandaran pertolongan Allah yang kokoh dan tidak akan pernah runtuh."
+        },
+        {
+          "id": 118,
+          "shatr_1": "لَمَّا دَعَا اللهُ دَاعِينَا لِطَاعَتِهِ",
+          "shatr_2": "بِأَكْرَمِ الرُّسْلِ كُنَّا أَكْرَمَ الأُمَمِ",
+          "translation": "Ketika Allah menyeru penyeru kita (Nabi Muhammad) untuk menaati-Nya dengan julukan 'Rasul Termulia', maka kita pun menjadi umat yang paling mulia."
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title_ar": "الفَصْلُ الثَّامِنُ: فِي جِهَادِهِ ﷺ",
+      "title_latin": "Fashl 8: Perjuangan & Jihad Nabi SAW",
+      "baits": [
+        {
+          "id": 119,
+          "shatr_1": "رَاعَتْ قُلُوبَ العِدَا أَنْبَاءُ بِعْثَتِهِ",
+          "shatr_2": "كَنَبْأَةٍ أَجْفَلَتْ غُفْلاً مِنَ الغَنَمِ",
+          "translation": "Berita pengutusan beliau menggetarkan hati para musuh, bagaikan suara mengejutkan yang membuat lari kawanan domba yang lengah."
+        },
+        {
+          "id": 120,
+          "shatr_1": "مَا زَالَ يَلْقَاهُمُ فِي كُلِّ مُعْتَرَكٍ",
+          "shatr_2": "حَتَّى حَكَوْا بِالقَنَا لَحْماً عَلَى وَضَمِ",
+          "translation": "Beliau terus menghadapi mereka di setiap medan laga, hingga karena tusukan tombak mereka bagaikan daging yang tergeletak di atas talenan."
+        },
+        {
+          "id": 121,
+          "shatr_1": "وَدُّوا الفِرَارَ فَكَادُوا يَغْبِطُونَ بِهِ",
+          "shatr_2": "أَشْلَاءَ شَالَتْ مَعَ العِقْبَانِ وَالرَّخَمِ",
+          "translation": "Mereka ingin lari menyelamatkan diri hingga hampir saja iri melihat potongan jasad yang dibawa terbang oleh burung elang dan hering."
+        },
+        {
+          "id": 122,
+          "shatr_1": "تَمْضِي اللَّيَالِي وَلَا يَدْرُونَ عِدَّتَهَا",
+          "shatr_2": "مَا لَمْ تَكُنْ مِنْ لَيَالِي الأَشْهُرِ الحُرُمِ",
+          "translation": "Malam-malam berlalu dan mereka tidak tahu hitungannya karena ketakutan, kecuali apabila tiba malam-malam bulan haram yang tenang dari perang."
+        },
+        {
+          "id": 123,
+          "shatr_1": "كَأَنَّمَا الدِّينُ ضَيْفٌ حَلَّ سَاحَتَهُمْ",
+          "shatr_2": "بِكُلِّ قَرْمٍ إِلَى لَحْمِ العِدَا قَرِمِ",
+          "translation": "Seakan-akan agama Islam adalah tamu agung yang singgah di halaman mereka, bersama para pahlawan gagah berani yang haus menaklukkan musuh."
+        },
+        {
+          "id": 124,
+          "shatr_1": "يَجُرُّ بَحْرَ خَمِيسٍ فَوْقَ سَابِحَةٍ",
+          "shatr_2": "يَرْمِي بِمَوْجٍ مِنَ الأَبْطَالِ مُلْتَطِمِ",
+          "translation": "Membawa lautan pasukan besar di atas kuda-kuda pacu yang kencang, menghantam musuh dengan gelombang para pahlawan yang saling beradu."
+        },
+        {
+          "id": 125,
+          "shatr_1": "مِنْ كُلِّ مُنْتَدِبٍ لِلَّهِ مُحْتَسِبٍ",
+          "shatr_2": "يَسْطُو بِمُسْتَأْصِلٍ لِلْكُفْرِ مُصْطَلِمِ",
+          "translation": "Dari setiap mujahid yang ikhlas menyambut panggilan Allah demi mengharap pahala, menyerang dengan pedang yang menumpas kekafiran hingga ke akarnya."
+        },
+        {
+          "id": 126,
+          "shatr_1": "حَتَّى غَدَتْ مِلَّةُ الإِسْلَامِ وَهْيَ بِهِمْ",
+          "shatr_2": "مِنْ بَعْدِ غُرْبَتِهَا مَوْصُولَةَ الرَّحِمِ",
+          "translation": "Hingga berkat perjuangan mereka, agama Islam setelah masa keterasingannya kembali tersambung erat tali persaudaraannya."
+        },
+        {
+          "id": 127,
+          "shatr_1": "مَكْفُولَةً أَبَداً مِنْهُمْ بِخَيْرِ أَبٍ",
+          "shatr_2": "وَخَيْرِ بَعْلٍ فَلَمْ تَيْتَمْ وَلَمْ تَئِمِ",
+          "translation": "Dijamin selalu oleh mereka bagaikan oleh sebaik-baik ayah dan sebaik-baik pelindung, sehingga Islam tidak pernah menjadi yatim maupun telantar."
+        },
+        {
+          "id": 128,
+          "shatr_1": "هُمُ الجِبَالُ فَسَلْ عَنْهُمْ مُصَادِمَهُمْ",
+          "shatr_2": "مَاذَا رَأَى مِنْهُمُ فِي كُلِّ مُصْطَدَمِ",
+          "translation": "Mereka teguh bagaikan gunung; maka tanyakanlah kepada lawan yang bertabrakan dengan mereka, apa yang dilihatnya di setiap medan tempur."
+        },
+        {
+          "id": 129,
+          "shatr_1": "وَسَلْ حُنَيْناً وَسَلْ بَدْراً وَسَلْ أُحُداً",
+          "shatr_2": "فُصُولَ حَتْفٍ لَهُمْ أَدْهَى مِنَ الوَخَمِ",
+          "translation": "Tanyakanlah kepada lembah Hunain, Badar, dan Uhud; semuanya menjadi musim kebinasaan bagi musuh yang lebih dahsyat dari wabah penyakit."
+        },
+        {
+          "id": 130,
+          "shatr_1": "المُصْدِرِي البِيضِ حُمْراً بَعْدَمَا وَرَدَتْ",
+          "shatr_2": "مِنَ العِدَا كُلَّ مُسْوَدٍّ مِنَ اللِّمَمِ",
+          "translation": "Para pahlawan yang mengeluarkan pedang putih berkilau hingga berwarna merah, setelah menghunjam di kepala para musuh."
+        },
+        {
+          "id": 131,
+          "shatr_1": "وَالكَاتِبِينَ بِسُمْرِ الخَطِّ مَا تَرَكَتْ",
+          "shatr_2": "أَقْلَامُهُمْ حَرْفَ جِسْمٍ غَيْرَ مُنْعَجِمِ",
+          "translation": "Dan para penulis dengan tombak cokelat tajam, pena-pena mereka tidak membiarkan satu huruf tubuh musuh pun tanpa titik luka."
+        },
+        {
+          "id": 132,
+          "shatr_1": "شَاكِي السِّلَاحِ لَهُمْ سِيمَا تُمَيِّزُهُمْ",
+          "shatr_2": "وَالوَرْدُ يَمْتَازُ بِالسِّيمَا عَنِ السَّلَمِ",
+          "translation": "Lengkap bersenjata dengan tanda khusus yang membedakan mereka, sebagaimana bunga mawar dibedakan oleh keindahannya dari pohon berduri."
+        },
+        {
+          "id": 133,
+          "shatr_1": "تُهْدِي إِلَيْكَ رِيَاحُ النَّصْرِ نَشْرَهُمُ",
+          "shatr_2": "فَتَحْسَبُ الزَّهْرَ فِي الأَكْمَامِ كُلَّ كَمِي",
+          "translation": "Angin kemenangan meniupkan semerbak harum mereka kepadamu, hingga kau kira setiap kesatria berbaju zirah itu bunga di dalam kelopaknya."
+        },
+        {
+          "id": 134,
+          "shatr_1": "كَأَنَّهُمْ فِي ظُهُورِ الخَيْلِ نَبْتُ رُبًى",
+          "shatr_2": "مِنْ شِدَّةِ الحَزْمِ لَا مِنْ شِدَّةِ الحُزُمِ",
+          "translation": "Di atas punggung kuda mereka kokoh bagai pepohonan bukit, karena keteguhan tekad mereka, bukan sekadar karena kencangnya tali pelana."
+        },
+        {
+          "id": 135,
+          "shatr_1": "طَارَتْ قُلُوبُ العِدَا مِنْ بَأْسِهِمْ فَرَقاً",
+          "shatr_2": "فَمَا تُفَرِّقُ بَيْنَ البَهْمِ وَالبُهَمِ",
+          "translation": "Hati para musuh terbang ketakutan karena keperkasaan mereka, sampai-sampai tak mampu membedakan antara anak domba dan para pahlawan."
+        },
+        {
+          "id": 136,
+          "shatr_1": "وَمَنْ تَكُنْ بِرَسُولِ اللهِ نُصْرَتُهُ",
+          "shatr_2": "إِنْ تَلْقَهُ الأُسْدُ فِي آجَامِهَا تَجِمِ",
+          "translation": "Barangsiapa pertolongannya berasal dari Rasulullah SAW, niscaya jika singa-singa buas di sarangnya menemuinya pun akan terdiam tunduk."
+        },
+        {
+          "id": 137,
+          "shatr_1": "وَلَنْ تَرَى مِنْ وَلِيٍّ غَيْرِ مُنْتَصِرٍ",
+          "shatr_2": "بِهِ وَلَا مِنْ عَدُوٍّ غَيْرِ مُنْقَصِمِ",
+          "translation": "Takkan pernah kau lihat seorang pembela beliau kecuali mendapat kemenangan, dan takkan kau lihat seorang musuh beliau kecuali hancur binasa."
+        },
+        {
+          "id": 138,
+          "shatr_1": "أَحَلَّ أُمَّتَهُ فِي حِرْزِ مِلَّتِهِ",
+          "shatr_2": "كَاللَّيْثِ حَلَّ مَعَ الأَشْبَالِ فِي أَجَمِ",
+          "translation": "Beliau menempatkan umatnya di dalam benteng perlindungan agamanya, bagaikan singa perkasa yang menjaga anak-anaknya di dalam rimba."
+        },
+        {
+          "id": 139,
+          "shatr_1": "كَمْ جَدَّلَتْ كَلِمَاتُ اللهِ مِنْ جَدِلٍ",
+          "shatr_2": "فِيهِ وَكَمْ خَصَمَ البُرْهَانُ مِنْ خَصِمِ",
+          "translation": "Betapa banyak pendebat keras yang tersungkur kalah oleh firman Allah, dan betapa banyak pembantah yang bungkam oleh bukti nyata Al-Qur'an."
+        },
+        {
+          "id": 140,
+          "shatr_1": "كَفَاكَ بِالعِلْمِ فِي الأُمِّيِّ مُعْجِزَةً",
+          "shatr_2": "فِي الجَاهِلِيَّةِ وَالتَّأْدِيبِ فِي اليُتُمِ",
+          "translation": "Cukuplah bagimu mukjizat berupa ilmu luas pada sosok ummi di masa jahiliyah dan keluhuran budi pekerti pada diri seorang yatim."
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title_ar": "الفَصْلُ التَّاسِعُ: فِي التَّوَسُّلِ بِالنَّبِيِّ ﷺ",
+      "title_latin": "Fashl 9: Tawassul & Permohonan Ampun",
+      "baits": [
+        {
+          "id": 141,
+          "is_reff": true,
+          "shatr_1": "مَوْلَايَ صَلِّ وَسَلِّمْ دَائِمَاً أَبَدَا",
+          "shatr_2": "عَلَى حَبِيبِكَ خَيْرِ الخَلْقِ كُلِّهِمِ",
+          "translation": "Wahai Tuhanku, limpahkanlah rahmat dan keselamatan senantiasa selama-lamanya kepada kekasih-Mu, sebaik-baik seluruh makhluk."
+        },
+        {
+          "id": 142,
+          "shatr_1": "خَدَمْتُهُ بِمَدِيحٍ أَسْتَقِيلُ بِهِ",
+          "shatr_2": "ذُنُوبَ عُمْرٍ مَضَى فِي الشِّعْرِ وَالخِدَمِ",
+          "translation": "Aku mengabdi kepada beliau lewat syair pujian ini, seraya memohon pengampunan atas dosa-dosa umurku yang telah lalu dalam bersyair dan mengabdi pada penguasa."
+        },
+        {
+          "id": 143,
+          "shatr_1": "إِذْ قَلَّدَانِيَ مَا تُخْشَى عَوَاقِبُهُ",
+          "shatr_2": "كَأَنَّنِي بِهِمَا هَدْيٌ مِنَ النَّعَمِ",
+          "translation": "Karena kedua hal itu telah mengalungkan beban dosa yang ditakuti akibatnya, seakan-akan aku binatang kurban yang dikalungi tanda sembelihan."
+        },
+        {
+          "id": 144,
+          "shatr_1": "أَطَعْتُ غَيَّ الصِّبَا فِي الحَالَتَيْنِ وَمَا",
+          "shatr_2": "حَصَلْتُ إِلَّا عَلَى الآثَامِ وَالنَّدَمِ",
+          "translation": "Aku telah mengikuti kesesatan masa muda dalam kedua hal itu, dan tiada yang kuperoleh selain tumpukan dosa serta penyesalan."
+        },
+        {
+          "id": 145,
+          "shatr_1": "فَيَا خَسَارَةَ نَفْسٍ فِي تِجَارَتِهَا",
+          "shatr_2": "لَمْ تَشْتَرِ الدِّينَ بِالدُّنْيَا وَلَمْ تَسُمِ",
+          "translation": "Alangkah meruginya jiwa dalam perniagaannya apabila tidak membeli agama dengan dunia dan tidak pernah menawarnya."
+        },
+        {
+          "id": 146,
+          "shatr_1": "وَمَنْ يَبِعْ آجِلاً مِنْهُ بِعَاجِلِهِ",
+          "shatr_2": "يَبِنْ لَهُ الغَبْنُ فِي بَيْعٍ وَفِي سَلَمِ",
+          "translation": "Barangsiapa menjual akhiratnya demi kesenangan dunia yang fana, niscaya akan tampak jelas baginya kerugian besar dalam jual beli itu."
+        },
+        {
+          "id": 147,
+          "shatr_1": "إِنْ آتِ ذَنْباً فَمَا عَهْدِي بِمُنْتَقِضٍ",
+          "shatr_2": "مِنَ النَّبِيِّ وَلَا حَبْلِي بِمُنْصَرِمِ",
+          "translation": "Meskipun aku pernah berbuat dosa, janjiku dengan Nabi SAW tidaklah batal dan tali hubunganku dengan beliau tidaklah terputus."
+        },
+        {
+          "id": 148,
+          "shatr_1": "فَإِنَّ لِي ذِمَّةً مِنْهُ بِتَسْمِيَتِي",
+          "shatr_2": "مُحَمَّداً وَهْوَ أَوْفَى الخَلْقِ بِالذِّمَمِ",
+          "translation": "Karena aku memiliki ikatan jaminan dari beliau sebab namaku juga Muhammad, sedangkan beliaulah makhluk yang paling menepati janji."
+        },
+        {
+          "id": 149,
+          "shatr_1": "إِنْ لَمْ يَكُنْ فِي مَعَادِي آخِذاً بِيَدِي",
+          "shatr_2": "فَضْلاً وَإِلَّا فَقُلْ يَا زَلَّةَ القَدَمِ",
+          "translation": "Jika di hari kiamat beliau tidak meraih tanganku dengan kemurahan syafaatnya, maka katakanlah betapa tergelincirnya kakiku ini!"
+        },
+        {
+          "id": 150,
+          "shatr_1": "حَاشَاهُ أَنْ يُحْرِمَ الرَّاجِي مَكَارِمَهُ",
+          "shatr_2": "أَوْ يَرْجِعَ الجَارُ مِنْهُ غَيْرَ مُحْتَرَمِ",
+          "translation": "Mustahil beliau mengecewakan orang yang berharap pada kemuliaannya, atau membiarkan orang yang berlindung padanya pulang tanpa kehormatan."
+        },
+        {
+          "id": 151,
+          "shatr_1": "وَمُنْذُ أَلْزَمْتُ أَفْكَارِي مَدَائِحَهُ",
+          "shatr_2": "وَجَدْتُهُ لِخَلَاصِي خَيْرَ مُلْتَزِمِ",
+          "translation": "Sejak kutetapkan pikiranku untuk senantiasa memuji beliau, kudapati beliau adalah sebaik-baik penjamin keselamatanku."
+        },
+        {
+          "id": 152,
+          "shatr_1": "وَلَنْ يَفُوتَ الغِنَى مِنْهُ يَداً تَرِبَتْ",
+          "shatr_2": "إِنَّ الحَيَا يُنْبِتُ الأَزْهَارَ فِي الأَكَمِ",
+          "translation": "Takkan luput kekayaan anugerah darinya bagi tangan yang fakir penuh debu; sesungguhnya hujan mampu menumbuhkan bunga-bunga di atas bukit batu."
+        },
+        {
+          "id": 153,
+          "shatr_1": "وَلَمْ أُرِدْ زَهْرَةَ الدُّنْيَا الَّتِي اقْتَطَفَتْ",
+          "shatr_2": "يَدَا زُهَيْرٍ بِمَا أَثْنَى عَلَى هَرِمِ",
+          "translation": "Dan aku sama sekali tidak menghendaki gemerlap bunga dunia sebagaimana yang dipetik oleh tangan penyair Zuhair saat memuji raja Harim."
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title_ar": "الفَصْلُ العَاشِرُ: فِي المُنَاجَاةِ وَعَرْضِ الحَاجَاتِ",
+      "title_latin": "Fashl 10: Munajat & Memohon Hajat",
+      "baits": [
+        {
+          "id": 154,
+          "shatr_1": "يَا أَكْرَمَ الخَلْقِ مَا لِي مَنْ أَلُوذُ بِهِ",
+          "shatr_2": "سِوَاكَ عِنْدَ حُلُولِ الحَادِثِ العَمِمِ",
+          "translation": "Wahai makhluk paling mulia, tiada lagi bagiku tempat berlindung selain engkau ketika datang peristiwa besar yang menimpa semua manusia."
+        },
+        {
+          "id": 155,
+          "shatr_1": "وَلَنْ يَضِيقَ رَسُولَ اللهِ جَاهُكَ بِي",
+          "shatr_2": "إِذِ الكَرِيمُ تَجَلَّى بِاسْمِ مُنْتَقِمِ",
+          "translation": "Dan wahai Rasulullah, kedudukan muliamu takkan sempit untuk menolongku ketika Allah Yang Maha Pemurah menampakkan sifat-Nya Yang Maha Membalas."
+        },
+        {
+          "id": 156,
+          "shatr_1": "فَإِنَّ مِنْ جُودِكَ الدُّنْيَا وَضَرَّتَهَا",
+          "shatr_2": "وَمِنْ عُلُومِكَ عِلْمَ اللَّوْحِ وَالقَلَمِ",
+          "translation": "Karena sebagian dari kemurahanmu adalah dunia beserta akhiratnya, dan sebagian dari ilmumu adalah ilmu Lauhul Mahfuzh dan Qalam."
+        },
+        {
+          "id": 157,
+          "shatr_1": "يَا نَفْسُ لَا تَقْنَطِي مِنْ زَلَّةٍ عَظُمَتْ",
+          "shatr_2": "إِنَّ الكَبَائِرَ فِي الغُفْرَانِ كَاللَّمَمِ",
+          "translation": "Wahai jiwaku, janganlah berputus asa karena dosa yang besar; sesungguhnya dosa-dosa besar itu dalam keluasan ampunan Allah bagaikan dosa kecil."
+        },
+        {
+          "id": 158,
+          "shatr_1": "لَعَلَّ رَحْمَةَ رَبِّي حِينَ يَقْسِمُهَا",
+          "shatr_2": "تَأْتِي عَلَى حَسَبِ العِصْيَانِ فِي القِسَمِ",
+          "translation": "Semoga rahmat Tuhanku ketika Dia membagikannya akan datang sesuai kadar besarnya dosa hamba dalam pembagian tersebut."
+        },
+        {
+          "id": 159,
+          "shatr_1": "يَا رَبِّ وَاجْعَلْ رَجَائِي غَيْرَ مُنْعَكِسٍ",
+          "shatr_2": "لَدَيْكَ وَاجْعَلْ حِسَابِي غَيْرَ مُنْخَرِمِ",
+          "translation": "Ya Rabb, jadikanlah harapanku di sisi-Mu tidak tertolak, dan jadikanlah keyakinan baikku kepada-Mu tidak terputus."
+        },
+        {
+          "id": 160,
+          "shatr_1": "وَالْطُفْ بِعَبْدِكَ فِي الدَّارَيْنِ إِنَّ لَهُ",
+          "shatr_2": "صَبْراً مَتَى تَدْعُهُ الأَهْوَالُ يَنْهَزِمِ",
+          "translation": "Berilah kelembutan kepada hamba-Mu ini di dunia dan akhirat; sungguh ia memiliki kesabaran lemah yang mudah runtuh bila ditimpa cobaan."
+        },
+        {
+          "id": 161,
+          "shatr_1": "وَأْذَنْ لِسُحْبِ صَلَاةٍ مِنْكَ دَائِمَةٍ",
+          "shatr_2": "عَلَى النَّبِيِّ بِمُنْهَلٍّ وَمُنْسَجِمِ",
+          "translation": "Izinkanlah awan rahmat shalawat dari-Mu senantiasa tercurah deras atas Nabi Muhammad SAW tanpa henti."
+        },
+        {
+          "id": 162,
+          "shatr_1": "مَا رَنَّحَتْ عَذَبَاتِ البَانِ رِيحُ صَبَا",
+          "shatr_2": "وَأَطْرَبَ العِيسَ حَادِي العِيسِ بِالنَّغَمِ",
+          "translation": "Selama angin timur masih menggoyangkan dahan pohon ban, dan selama penuntun unta masih menghibur untanya dengan nyanyian merdu."
+        },
+        {
+          "id": 163,
+          "shatr_1": "ثُمَّ الرِّضَى عَنْ أَبِي بَكْرٍ وَعَنْ عُمَرٍ",
+          "shatr_2": "وَعَنْ عَلِيٍّ وَعَنْ عُثْمَانَ ذِي الكَرَمِ",
+          "translation": "Kemudian limpahkanlah keridhaan-Mu atas Abu Bakar, Umar, Ali, dan Utsman yang dermawan."
+        },
+        {
+          "id": 164,
+          "shatr_1": "وَالآلِ وَالصَّحْبِ ثُمَّ التَّابِعِينَ فَهُمْ",
+          "shatr_2": "أَهْلُ التُّقَى وَالنَّقَا وَالحِلْمِ وَالكَرَمِ",
+          "translation": "Serta keluarga Nabi, para sahabat, dan para tabi'in; karena merekalah pemilik ketakwaan, kesucian, kesantunan, dan kemuliaan."
+        },
+        {
+          "id": 165,
+          "shatr_1": "يَا رَبِّ بِالمُصْطَفَى بَلِّغْ مَقَاصِدَنَا",
+          "shatr_2": "وَاغْفِرْ لَنَا مَا مَضَى يَا وَاسِعَ الكَرَمِ",
+          "translation": "Ya Rabb, berkat kemuliaan Nabi Al-Musthafa sampaikanlah segala maksud dan hajat kami, serta ampunilah dosa kami yang telah lalu, wahai Dzat Yang Maha Luas kemurahan-Nya."
+        },
+        {
+          "id": 166,
+          "shatr_1": "وَاغْفِرْ إِلَهِي لِكُلِّ المُسْلِمِينَ بِمَا",
+          "shatr_2": "يَتْلُونَ فِي المَسْجِدِ الأَقْصَى وَفِي الحَرَمِ",
+          "translation": "Dan ampunilah wahai Tuhanku seluruh kaum muslimin berkat ayat-ayat yang mereka baca di Masjidil Aqsha dan di Masjidil Haram."
+        },
+        {
+          "id": 167,
+          "shatr_1": "بِجَاهِ مَنْ بَيْتُهُ فِي طَيْبَةٍ حَرَمٌ",
+          "shatr_2": "وَاسْمُهُ قَسَمٌ مِنْ أَعْظَمِ القَسَمِ",
+          "translation": "Dengan kemuliaan beliau yang kediamannya di Madinah Thaibah menjadi tanah haram, dan namanya menjadi sumpah paling agung."
+        },
+        {
+          "id": 168,
+          "shatr_1": "وَهَذِهِ بُرْدَةُ المُخْتَارِ قَدْ خُتِمَتْ",
+          "shatr_2": "وَالحَمْدُ لِلَّهِ فِي بَدْءٍ وَفِي خَتَمِ",
+          "translation": "Inilah Qasidah Burdah Nabi Al-Mukhtar yang telah selesai, dan segala puji bagi Allah pada permulaan dan penghabisan."
+        },
+        {
+          "id": 169,
+          "shatr_1": "أَبْيَاتُهَا قَدْ أَتَتْ سِتِّينَ مَعْ مِئَةٍ",
+          "shatr_2": "فَرِّجْ بِهَا كَرْبَنَا يَا وَاسِعَ الكَرَمِ",
+          "translation": "Bait-baitnya berjumlah seratus enam puluh; lapangkanlah segala kesusahan kami dengannya, wahai Dzat Yang Maha Luas kemurahan-Nya."
+        },
+        {
+          "id": 170,
+          "is_reff": true,
+          "shatr_1": "مَوْلَايَ صَلِّ وَسَلِّمْ دَائِمَاً أَبَدَا",
+          "shatr_2": "عَلَى حَبِيبِكَ خَيْرِ الخَلْقِ كُلِّهِمِ",
+          "translation": "Wahai Tuhanku, limpahkanlah rahmat dan keselamatan senantiasa selama-lamanya kepada kekasih-Mu, sebaik-baik seluruh makhluk."
+        }
+      ]
+    }
+  ]
+}

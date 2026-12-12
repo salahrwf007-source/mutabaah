@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Languages,
   Loader2,
   Minus,
@@ -24,6 +26,8 @@ export interface QasidahBait {
 
 export interface QasidahStanza {
   id: number;
+  title_ar?: string;
+  title_latin?: string;
   baits: QasidahBait[];
 }
 
@@ -49,6 +53,7 @@ interface WakeLockSentinelLike {
 interface QasidahReaderViewProps {
   qasidahId: string;
   dataUrl: string;
+  initialStanzaId?: number | null;
 }
 
 const PREFS_STORAGE_KEY = 'mutabaah_qasidah_prefs_v1';
@@ -88,6 +93,7 @@ function savePrefs(prefs: QasidahPrefs) {
 export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
   qasidahId,
   dataUrl,
+  initialStanzaId = null,
 }) => {
   const initialPrefs = useMemo(() => readPrefs(), []);
   const cached = qasidahCache.get(qasidahId) || null;
@@ -101,6 +107,13 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
   const [showTranslation, setShowTranslation] = useState<boolean>(initialPrefs.showTranslation);
   const [showFontPanel, setShowFontPanel] = useState(false);
   const [counts, setCounts] = useState<Record<number, number>>({});
+  const [activeStanzaId, setActiveStanzaId] = useState<number | null>(initialStanzaId);
+
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setActiveStanzaId(initialStanzaId);
+  }, [initialStanzaId, qasidahId]);
 
   useEffect(() => {
     const existing = qasidahCache.get(qasidahId);
@@ -201,6 +214,23 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
     return Number((1.9 - ratio * 0.14).toFixed(2));
   }, [fontSize]);
 
+  const stanzasList = data?.stanzas ?? [];
+  const hasNamedStanzas = stanzasList.some((s) => Boolean(s.title_ar || s.title_latin));
+  const activeStanzaIndex =
+    activeStanzaId !== null ? stanzasList.findIndex((s) => s.id === activeStanzaId) : -1;
+  const activeStanza = activeStanzaIndex >= 0 ? stanzasList[activeStanzaIndex] : null;
+  const visibleStanzas = activeStanza ? [activeStanza] : stanzasList;
+  const prevStanza = activeStanzaIndex > 0 ? stanzasList[activeStanzaIndex - 1] : null;
+  const nextStanza =
+    activeStanzaIndex >= 0 && activeStanzaIndex < stanzasList.length - 1
+      ? stanzasList[activeStanzaIndex + 1]
+      : null;
+
+  const handleSwitchStanza = (nextId: number | null) => {
+    setActiveStanzaId(nextId);
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return createPortal(
     <div className={rootThemeClass}>
       <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-slate-50 dark:bg-[#11151A] text-slate-900 dark:text-[#ECE5D8]">
@@ -210,10 +240,11 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
             <div className="min-w-0 flex-1 text-left">
               <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
                 {data?.title_latin || 'Memuat...'}
+                {activeStanza ? ` · Fashl ${activeStanza.id}` : ''}
               </div>
               {data?.author_latin && (
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {data.author_latin}
+                  {activeStanza?.title_latin || data.author_latin}
                 </div>
               )}
             </div>
@@ -321,7 +352,7 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
         </header>
 
         {/* Scrollable Content */}
-        <main className="flex-1 min-h-0 overflow-y-auto px-2.5 sm:px-5 py-3 sm:py-4 pb-safe">
+        <main ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto px-2.5 sm:px-5 py-3 sm:py-4 pb-safe">
           {loading ? (
             <div className="flex h-full min-h-[50dvh] flex-col items-center justify-center text-slate-500 dark:text-slate-400">
               <Loader2 className="h-6 w-6 animate-spin text-emerald-700 dark:text-emerald-400" />
@@ -355,11 +386,29 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
               </div>
 
               {/* Stanzas */}
-              {data.stanzas.map((stanza) => (
+              {visibleStanzas.map((stanza) => (
                 <section
                   key={stanza.id}
                   className="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#171C23] overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80"
                 >
+                  {(stanza.title_ar || stanza.title_latin) && (
+                    <div className="bg-emerald-50/75 dark:bg-emerald-950/35 px-4 py-3 text-center">
+                      {stanza.title_ar && (
+                        <h2
+                          dir="rtl"
+                          lang="ar"
+                          className="font-uthmani text-lg sm:text-xl leading-relaxed text-emerald-900 dark:text-amber-200"
+                        >
+                          {renderArabicWithPlainDigits(stanza.title_ar)}
+                        </h2>
+                      )}
+                      {stanza.title_latin && (
+                        <p className="mt-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          {stanza.title_latin}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {stanza.baits.map((bait) => {
                     const targetRepeat =
                       typeof bait.repeat_count === 'number' && bait.repeat_count > 1
@@ -471,6 +520,30 @@ export const QasidahReaderView: React.FC<QasidahReaderViewProps> = ({
                   })}
                 </section>
               ))}
+
+              {hasNamedStanzas && activeStanza && (
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={!prevStanza}
+                    onClick={() => prevStanza && handleSwitchStanza(prevStanza.id)}
+                    className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#171C23] px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    <span>{prevStanza ? `Fashl ${prevStanza.id}` : 'Awal'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!nextStanza}
+                    onClick={() => nextStanza && handleSwitchStanza(nextStanza.id)}
+                    className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
+                  >
+                    <span>{nextStanza ? `Fashl ${nextStanza.id}` : 'Selesai'}</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </main>

@@ -1,6 +1,9 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { SHOLAT_LIST } from '../types/ibadah';
-import type { AuditHistoryItem, DailyLogRow, UstadzahDailyLogView } from '../types/ibadah';
-import { formatWibDate, formatWibTime } from './api';
+import type { DailyLogRow } from '../types/ibadah';
+import { formatWibDate } from './api';
 import type { CreatedCredential } from './api';
 
 function slugifyFilename(input: string): string {
@@ -32,41 +35,208 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function triggerCanvasPngDownload(canvas: HTMLCanvasElement, filename: string) {
-  const triggerLink = (href: string, revokeAfter = false) => {
-    const link = document.createElement('a');
-    link.href = href;
-    link.setAttribute('download', filename);
-    link.rel = 'noopener';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    if (revokeAfter) {
-      setTimeout(() => URL.revokeObjectURL(href), 1500);
-    }
-  };
+export interface PngDownloadResult {
+  ok: boolean;
+  filename: string;
+  dataUrl?: string;
+  blobUrl?: string;
+  blob?: Blob;
+  error?: string;
+}
 
-  if (typeof canvas.toBlob === 'function') {
-    canvas.toBlob((blob) => {
-      if (blob) {
-        const url = URL.createObjectURL(blob);
-        triggerLink(url, true);
-        return;
-      }
-      try {
-        triggerLink(canvas.toDataURL('image/png'));
-      } catch {
-        // Ignore download failures
-      }
-    }, 'image/png');
-    return;
-  }
+export interface PngDeliveryOutcome {
+  ok: boolean;
+  filename: string;
+  dataUrl?: string;
+  blobUrl?: string;
+  blob?: Blob;
+  isNative: boolean;
+  isEmbeddedFrame: boolean;
+  nativeSavedOrShared: boolean;
+  cancelled?: boolean;
+  error?: string;
+}
 
+export function isNativeCapacitorApp(): boolean {
+  return typeof Capacitor?.isNativePlatform === 'function' && Capacitor.isNativePlatform();
+}
+
+export function isEmbeddedIframe(): boolean {
   try {
-    triggerLink(canvas.toDataURL('image/png'));
+    return typeof window !== 'undefined' && window.self !== window.top;
   } catch {
-    // Ignore download failures
+    return true;
   }
+}
+
+function dataUrlToBlob(dataUrl: string): Blob | null {
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return null;
+    const header = dataUrl.slice(0, commaIdx);
+    const base64 = dataUrl.slice(commaIdx + 1);
+    const mimeMatch = /data:([^;]+)/.exec(header);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+    const binary = atob(base64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+function triggerCanvasPngDownload(
+  canvas: HTMLCanvasElement,
+  filename: string
+): PngDownloadResult {
+  try {
+    const dataUrl = canvas.toDataURL('image/png');
+    if (!dataUrl || dataUrl === 'data:,') {
+      return {
+        ok: false,
+        filename,
+        error: 'Gagal membuat gambar PNG di perangkat ini.',
+      };
+    }
+
+    const blob = dataUrlToBlob(dataUrl);
+    const blobUrl = blob ? URL.createObjectURL(blob) : undefined;
+
+    if (!isNativeCapacitorApp()) {
+      const href = blobUrl || dataUrl;
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      link.setAttribute('download', filename);
+      link.rel = 'noopener';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+
+      setTimeout(() => {
+        if (link.parentNode) {
+          link.parentNode.removeChild(link);
+        }
+      }, 1000);
+    }
+
+    return {
+      ok: true,
+      filename,
+      dataUrl,
+      blobUrl,
+      blob: blob || undefined,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      filename,
+      error: err instanceof Error ? err.message : 'Gagal mengekspor kartu PNG.',
+    };
+  }
+}
+
+export async function deliverPngExport(
+  result: PngDownloadResult,
+  shareTitle: string
+): Promise<PngDeliveryOutcome> {
+  const isNative = isNativeCapacitorApp();
+  const embedded = isEmbeddedIframe();
+
+  if (!result.ok || !result.dataUrl) {
+    return {
+      ok: false,
+      filename: result.filename,
+      isNative,
+      isEmbeddedFrame: embedded,
+      nativeSavedOrShared: false,
+      error: result.error || 'Gagal membuat gambar PNG.',
+    };
+  }
+
+  if (isNative) {
+    const base64Data = result.dataUrl.split(',')[1] || '';
+    if (!base64Data) {
+      return {
+        ok: false,
+        filename: result.filename,
+        dataUrl: result.dataUrl,
+        blobUrl: result.blobUrl,
+        blob: result.blob,
+        isNative,
+        isEmbeddedFrame: embedded,
+        nativeSavedOrShared: false,
+        error: 'Data gambar PNG kosong.',
+      };
+    }
+
+    try {
+      const writeRes = await Filesystem.writeFile({
+        path: result.filename,
+        data: base64Data,
+        directory: Directory.Cache,
+      });
+
+      // Best-effort persistent copy in Documents/Mutabaah (ignored if restricted on older Android)
+      try {
+        await Filesystem.writeFile({
+          path: `Mutabaah/${result.filename}`,
+          data: base64Data,
+          directory: Directory.Documents,
+          recursive: true,
+        });
+      } catch {
+        // Ignore optional Documents write failure; Cache + Share still works on all Android versions
+      }
+
+      await Share.share({
+        title: shareTitle,
+        dialogTitle: `Simpan / Bagikan ${shareTitle}`,
+        files: [writeRes.uri],
+      });
+
+      return {
+        ok: true,
+        filename: result.filename,
+        dataUrl: result.dataUrl,
+        blobUrl: result.blobUrl,
+        blob: result.blob,
+        isNative,
+        isEmbeddedFrame: embedded,
+        nativeSavedOrShared: true,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      const isCancel = /cancel|abort|dismiss/i.test(msg);
+      return {
+        ok: true,
+        filename: result.filename,
+        dataUrl: result.dataUrl,
+        blobUrl: result.blobUrl,
+        blob: result.blob,
+        isNative,
+        isEmbeddedFrame: embedded,
+        nativeSavedOrShared: false,
+        cancelled: isCancel,
+        error: isCancel ? undefined : msg || 'Gagal membuka menu simpan/bagikan Android.',
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    filename: result.filename,
+    dataUrl: result.dataUrl,
+    blobUrl: result.blobUrl,
+    blob: result.blob,
+    isNative,
+    isEmbeddedFrame: embedded,
+    nativeSavedOrShared: false,
+  };
 }
 
 function truncateCanvasText(
@@ -74,15 +244,17 @@ function truncateCanvasText(
   text: string,
   maxWidth: number
 ): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let cut = text;
+  const safeText = String(text ?? '');
+  if (ctx.measureText(safeText).width <= maxWidth) return safeText;
+  let cut = safeText;
   while (cut.length > 1 && ctx.measureText(`${cut}...`).width > maxWidth) {
     cut = cut.slice(0, -1);
   }
   return `${cut}...`;
 }
 
-export function downloadCredentialCardPng(cred: CreatedCredential) {
+export function downloadCredentialCardPng(cred: CreatedCredential): PngDownloadResult {
+  const filename = `kartu-login-${slugifyFilename(cred.nama_lengkap)}.png`;
   const width = 760;
   const height = 460;
   const scale = 2;
@@ -92,7 +264,9 @@ export function downloadCredentialCardPng(cred: CreatedCredential) {
   canvas.height = height * scale;
 
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) {
+    return { ok: false, filename, error: 'Canvas tidak didukung oleh browser ini.' };
+  }
   ctx.scale(scale, scale);
 
   // Outer neutral frame
@@ -176,226 +350,7 @@ export function downloadCredentialCardPng(cred: CreatedCredential) {
   ctx.font = '500 12px system-ui, -apple-system, sans-serif';
   ctx.fillText('Masuk dengan Nama Lengkap & PIN ini', pad + 260, pinBoxY + 46);
 
-  triggerCanvasPngDownload(canvas, `kartu-login-${slugifyFilename(cred.nama_lengkap)}.png`);
-}
-
-export function downloadDailyLogCardPng(
-  log: UstadzahDailyLogView,
-  auditItems: AuditHistoryItem[] = []
-) {
-  const shownAudits = auditItems.slice(0, 4);
-  const hasAlerts = log.anomaly_flags.length > 0;
-  const width = 820;
-  const baseHeight = 668;
-  const alertHeight = hasAlerts ? 66 : 0;
-  const auditHeight = shownAudits.length > 0 ? 74 + shownAudits.length * 28 : 54;
-  const height = baseHeight + alertHeight + auditHeight;
-  const scale = 2;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.scale(scale, scale);
-
-  // Canvas background
-  ctx.fillStyle = '#F8FAFC';
-  ctx.fillRect(0, 0, width, height);
-
-  const pad = 28;
-  const cardW = width - pad * 2;
-  const cardH = height - pad * 2;
-
-  drawRoundedRect(ctx, pad, pad, cardW, cardH, 22);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.stroke();
-
-  // Header strip
-  ctx.save();
-  drawRoundedRect(ctx, pad, pad, cardW, cardH, 22);
-  ctx.clip();
-  ctx.fillStyle = '#059669';
-  ctx.fillRect(pad, pad, cardW, 96);
-  ctx.restore();
-
-  ctx.fillStyle = '#D1FAE5';
-  ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAPORAN SHOLAT HARIAN SANTRI', pad + 32, pad + 34);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(truncateCanvasText(ctx, log.nama_lengkap, cardW - 64), pad + 32, pad + 64);
-
-  ctx.fillStyle = '#ECFDF5';
-  ctx.font = '500 13px system-ui, -apple-system, sans-serif';
-  const metaLine = `${log.kelas ? `Kelas ${log.kelas}` : ''}${log.kelas && log.kamar ? ' · ' : ''}${log.kamar ? `Kamar ${log.kamar}` : ''} · ${formatWibDate(log.tanggal)}`;
-  ctx.fillText(truncateCanvasText(ctx, metaLine, cardW - 64), pad + 32, pad + 84);
-
-  let y = pad + 124;
-
-  // Alert box if anomaly/late flags exist
-  if (hasAlerts) {
-    drawRoundedRect(ctx, pad + 32, y, cardW - 64, 52, 12);
-    ctx.fillStyle = '#FFFBEB';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#FDE68A';
-    ctx.stroke();
-
-    ctx.fillStyle = '#92400E';
-    ctx.font = '700 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Catatan Sistem:', pad + 48, y + 21);
-
-    ctx.font = '500 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      truncateCanvasText(ctx, log.anomaly_flags.join(' · '), cardW - 96),
-      pad + 48,
-      y + 40
-    );
-    y += alertHeight;
-  }
-
-  // Rincian 5 Waktu header
-  const entries = Object.values(log.sholat_data || {});
-  const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
-  const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
-
-  ctx.fillStyle = '#0F172A';
-  ctx.font = '700 15px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Rincian Sholat Harian (WIB)', pad + 32, y);
-
-  ctx.fillStyle = '#64748B';
-  ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const sumTxt = `${entries.length}/${SHOLAT_LIST.length} Waktu · ${jamaahCount} Jamaah · ${munfaridCount} Munfarid`;
-  const sumW = ctx.measureText(sumTxt).width;
-  ctx.fillText(sumTxt, pad + cardW - 32 - sumW, y);
-
-  y += 16;
-
-  // Table box
-  const rowH = 54;
-  const tableH = rowH * SHOLAT_LIST.length;
-  drawRoundedRect(ctx, pad + 32, y, cardW - 64, tableH, 14);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.stroke();
-
-  SHOLAT_LIST.forEach((slot, idx) => {
-    const ry = y + idx * rowH;
-    if (idx > 0) {
-      ctx.fillStyle = '#F1F5F9';
-      ctx.fillRect(pad + 32, ry, cardW - 64, 1);
-    }
-
-    const entry = log.sholat_data[slot.key];
-    ctx.fillStyle = '#0F172A';
-    ctx.font = '600 15px system-ui, -apple-system, sans-serif';
-    ctx.fillText(slot.label, pad + 52, ry + 32);
-
-    if (entry) {
-      ctx.fillStyle = entry.status === 'Jamaah' ? '#047857' : '#1E293B';
-      ctx.font = '700 14px system-ui, -apple-system, sans-serif';
-      ctx.fillText(entry.status, pad + 360, ry + 32);
-
-      const timeStr = formatWibTime(entry.reported_at);
-      ctx.fillStyle = '#475569';
-      ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillText(timeStr, pad + 490, ry + 32);
-
-      if (entry.is_late_report) {
-        ctx.fillStyle = '#B45309';
-        ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-        ctx.fillText('Terlambat', pad + 605, ry + 32);
-      } else {
-        ctx.fillStyle = '#059669';
-        ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-        ctx.fillText('Tepat Waktu', pad + 600, ry + 32);
-      }
-    } else {
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '500 13px system-ui, -apple-system, sans-serif';
-      ctx.fillText('Belum dilaporkan', pad + 520, ry + 32);
-    }
-  });
-
-  y += tableH + 28;
-
-  // Footer Audit summary
-  ctx.fillStyle = '#0F172A';
-  ctx.font = '700 13px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`Riwayat Edit (${log.edit_count}x perubahan)`, pad + 32, y);
-
-  ctx.fillStyle = '#64748B';
-  ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const submitTxt = `Submit pertama: ${formatWibTime(log.submitted_at)}`;
-  const submitW = ctx.measureText(submitTxt).width;
-  ctx.fillText(submitTxt, pad + cardW - 32 - submitW, y);
-
-  y += 18;
-  if (shownAudits.length === 0) {
-    ctx.fillStyle = '#64748B';
-    ctx.font = '500 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Tidak ada perubahan setelah laporan pertama dikirim.', pad + 32, y + 12);
-  } else {
-    shownAudits.forEach((aud, i) => {
-      const ay = y + i * 26;
-      ctx.fillStyle = '#334155';
-      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-      const label = `${aud.field_changed}: ${aud.old_value || '(kosong)'} -> ${aud.new_value}`;
-      ctx.fillText(truncateCanvasText(ctx, label, cardW - 180), pad + 32, ay + 12);
-
-      ctx.fillStyle = '#64748B';
-      ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const tStr = formatWibTime(aud.changed_at);
-      const tW = ctx.measureText(tStr).width;
-      ctx.fillText(tStr, pad + cardW - 32 - tW, ay + 12);
-    });
-  }
-
-  triggerCanvasPngDownload(
-    canvas,
-    `laporan-sholat-${slugifyFilename(log.nama_lengkap)}-${log.tanggal}.png`
-  );
-}
-
-function formatCompactWibDate(dateStr: string): { dateLabel: string; dayLabel: string } {
-  try {
-    const d = new Date(`${dateStr}T00:00:00+07:00`);
-    const dateLabel = new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(d);
-    const dayLabel = new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      weekday: 'long',
-    }).format(d);
-    return { dateLabel, dayLabel };
-  } catch {
-    return { dateLabel: dateStr, dayLabel: '' };
-  }
-}
-
-function formatCompactWibHHMM(isoString?: string | null): string {
-  if (!isoString) return '';
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      timeZone: 'Asia/Jakarta',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date(isoString));
-  } catch {
-    return '';
-  }
+  return triggerCanvasPngDownload(canvas, filename);
 }
 
 export interface SantriFullReportPngInput {
@@ -405,20 +360,244 @@ export interface SantriFullReportPngInput {
     kamar: string;
     kelas_kamar: string;
   };
-  logs: DailyLogRow[];
-  periodLabel: string;
   printedAtLabel: string;
+  focusDate: string;
+  focusedLog?: DailyLogRow | null;
 }
 
 export function downloadSantriFullReportCardPng({
   santri,
+  printedAtLabel,
+  focusDate,
+  focusedLog,
+}: SantriFullReportPngInput): PngDownloadResult {
+  const activeDate = focusDate || focusedLog?.tanggal || '';
+  const filename = `laporan-sholat-${slugifyFilename(santri.nama_lengkap)}-${activeDate || 'harian'}.png`;
+
+  const entries = focusedLog ? Object.values(focusedLog.sholat_data || {}) : [];
+  const filledCount = entries.length;
+  const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
+  const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
+  const lateCount = entries.filter((e) => e?.is_late_report).length;
+
+  const width = 680;
+  const pad = 20;
+  const cardW = width - pad * 2; // 640
+  const innerX = pad + 24; // 44
+  const innerW = cardW - 48; // 592
+
+  const headerH = 92;
+  const summaryH = 40;
+  const tableHeaderH = 38;
+  const rowH = 44;
+  const tableBodyH = SHOLAT_LIST.length * rowH; // 308
+  const footerH = 34;
+
+  const height =
+    pad * 2 + headerH + 16 + summaryH + 10 + tableHeaderH + tableBodyH + 14 + footerH;
+  const scale = 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { ok: false, filename, error: 'Canvas tidak didukung oleh perangkat ini.' };
+  }
+  ctx.scale(scale, scale);
+
+  // Outer backdrop
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillRect(0, 0, width, height);
+
+  // Card body
+  const cardH = height - pad * 2;
+  drawRoundedRect(ctx, pad, pad, cardW, cardH, 20);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.stroke();
+
+  // Emerald header strip
+  ctx.save();
+  drawRoundedRect(ctx, pad, pad, cardW, cardH, 20);
+  ctx.clip();
+  ctx.fillStyle = '#059669';
+  ctx.fillRect(pad, pad, cardW, headerH);
+  ctx.restore();
+
+  ctx.fillStyle = '#D1FAE5';
+  ctx.font = '600 11.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('LAPORAN SHOLAT HARIAN', innerX, pad + 30);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText(truncateCanvasText(ctx, santri.nama_lengkap, innerW), innerX, pad + 58);
+
+  const kelasText =
+    santri.kelas || santri.kamar
+      ? `${santri.kelas ? `Kelas ${santri.kelas}` : ''}${
+          santri.kelas && santri.kamar ? ' · ' : ''
+        }${santri.kamar ? `Kamar ${santri.kamar}` : ''}`
+      : santri.kelas_kamar;
+  const dateLabel = activeDate ? formatWibDate(activeDate) : '-';
+  ctx.fillStyle = '#ECFDF5';
+  ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    truncateCanvasText(ctx, `${kelasText} · ${dateLabel}`, innerW),
+    innerX,
+    pad + 78
+  );
+
+  // Compact daily summary strip
+  let y = pad + headerH + 16;
+  drawRoundedRect(ctx, innerX, y, innerW, summaryH, 10);
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.stroke();
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    focusedLog ? `${filledCount} / ${SHOLAT_LIST.length} Waktu Sholat` : 'Belum Ada Laporan',
+    innerX + 14,
+    y + 24
+  );
+
+  const summaryRight = focusedLog
+    ? `${jamaahCount} Jamaah · ${munfaridCount} Tidak Jamaah${lateCount > 0 ? ` · ${lateCount} Telat` : ''}`
+    : '0 / 7 Melapor';
+  ctx.fillStyle = focusedLog ? (lateCount > 0 ? '#B45309' : '#047857') : '#64748B';
+  ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+  const srW = ctx.measureText(summaryRight).width;
+  ctx.fillText(summaryRight, innerX + innerW - 14 - srW, y + 24);
+
+  // 7-Sholat Table
+  y += summaryH + 10;
+  drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.stroke();
+
+  // Table header background
+  ctx.save();
+  drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
+  ctx.clip();
+  ctx.fillStyle = '#F1F5F9';
+  ctx.fillRect(innerX, y, innerW, tableHeaderH);
+  ctx.restore();
+
+  const colPelaksanaanX = innerX + 210;
+  const colStatusRightX = innerX + innerW - 18;
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '700 11.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Waktu Sholat', innerX + 18, y + 23);
+  ctx.fillText('Pelaksanaan', colPelaksanaanX, y + 23);
+  const hdrKet = 'Ketepatan';
+  const hdrKetW = ctx.measureText(hdrKet).width;
+  ctx.fillText(hdrKet, colStatusRightX - hdrKetW, y + 23);
+
+  SHOLAT_LIST.forEach((slot, idx) => {
+    const ry = y + tableHeaderH + idx * rowH;
+
+    // Row divider
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(innerX, ry, innerW, 1);
+
+    // Subtle zebra striping
+    if (idx % 2 === 1) {
+      ctx.save();
+      drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
+      ctx.clip();
+      ctx.fillStyle = '#FAFBFD';
+      ctx.fillRect(innerX, ry + 1, innerW, rowH - 1);
+      ctx.restore();
+    }
+
+    const entry = focusedLog?.sholat_data?.[slot.key];
+
+    // Column 1: Prayer Name
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '700 13.5px system-ui, -apple-system, sans-serif';
+    ctx.fillText(slot.label, innerX + 18, ry + 27);
+
+    // Column 2: Jamaah / Tidak Jamaah (Munfarid) / -
+    if (entry) {
+      const isJamaah = entry.status === 'Jamaah';
+      const pelText = isJamaah ? 'Jamaah' : 'Tidak Jamaah';
+      const pillW = isJamaah ? 76 : 108;
+      const pillH = 26;
+      const pillY = ry + (rowH - pillH) / 2;
+
+      drawRoundedRect(ctx, colPelaksanaanX, pillY, pillW, pillH, 8);
+      ctx.fillStyle = isJamaah ? '#ECFDF5' : '#F1F5F9';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = isJamaah ? '#A7F3D0' : '#CBD5E1';
+      ctx.stroke();
+
+      ctx.fillStyle = isJamaah ? '#047857' : '#334155';
+      ctx.font = '700 11.5px system-ui, -apple-system, sans-serif';
+      const pelW = ctx.measureText(pelText).width;
+      ctx.fillText(pelText, colPelaksanaanX + (pillW - pelW) / 2, ry + 26);
+
+      // Column 3: Tepat Waktu / Terlambat
+      const ketText = entry.is_late_report ? 'Terlambat' : 'Tepat Waktu';
+      ctx.fillStyle = entry.is_late_report ? '#B45309' : '#059669';
+      ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
+      const ketW = ctx.measureText(ketText).width;
+      ctx.fillText(ketText, colStatusRightX - ketW, ry + 27);
+    } else {
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+      ctx.fillText('-', colPelaksanaanX + 8, ry + 27);
+
+      const emptyText = 'Tidak Melapor';
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      const emptyW = ctx.measureText(emptyText).width;
+      ctx.fillText(emptyText, colStatusRightX - emptyW, ry + 27);
+    }
+  });
+
+  // Footer timestamp
+  const footY = y + tableHeaderH + tableBodyH + 22;
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(`Dicetak: ${printedAtLabel}`, innerX, footY);
+
+  return triggerCanvasPngDownload(canvas, filename);
+}
+
+export interface SantriOverallReportPngInput {
+  santri: {
+    nama_lengkap: string;
+    kelas: string;
+    kamar: string;
+    kelas_kamar: string;
+  };
+  logs: DailyLogRow[];
+  periodLabel: string;
+  periodSlug?: string;
+  printedAtLabel: string;
+}
+
+export function downloadSantriOverallReportCardPng({
+  santri,
   logs,
   periodLabel,
+  periodSlug,
   printedAtLabel,
-}: SantriFullReportPngInput) {
-  const MAX_PNG_ROWS = 120;
-  const shownLogs = logs.slice(0, MAX_PNG_ROWS);
-  const wasTruncated = logs.length > MAX_PNG_ROWS;
+}: SantriOverallReportPngInput): PngDownloadResult {
+  const safePeriod = slugifyFilename(periodSlug || 'semua');
+  const filename = `laporan-keseluruhan-${slugifyFilename(santri.nama_lengkap)}-${safePeriod}.png`;
 
   let totalSlotsFilled = 0;
   let totalJamaah = 0;
@@ -457,32 +636,34 @@ export function downloadSantriFullReportCardPng({
     }
   }
 
-  const width = 1000;
-  const pad = 26;
-  const cardW = width - pad * 2; // 948
-  const innerX = pad + 26; // 52
-  const innerW = cardW - 52; // 896
+  const width = 680;
+  const pad = 20;
+  const cardW = width - pad * 2; // 640
+  const innerX = pad + 24; // 44
+  const innerW = cardW - 48; // 592
 
-  const headerH = 104;
-  const kpiSectionH = 92;
-  const slotSectionH = 112;
+  const headerH = 92;
+  const kpiGap = 10;
+  const kpiW = (innerW - kpiGap) / 2;
+  const kpiH = 68;
+  const kpiGridH = kpiH * 2 + kpiGap; // 146
   const tableHeaderH = 38;
-  const rowH = 44;
-  const emptyBoxH = 88;
-  const tableBodyH = shownLogs.length > 0 ? shownLogs.length * rowH : emptyBoxH;
-  const footerH = wasTruncated ? 62 : 44;
+  const rowH = 42;
+  const tableBodyH = SHOLAT_LIST.length * rowH; // 294
+  const footerH = 34;
 
-  const totalCardContentH =
-    headerH + 22 + kpiSectionH + slotSectionH + 26 + tableHeaderH + tableBodyH + footerH;
-  const height = pad * 2 + totalCardContentH;
-  const scale = height > 5200 ? 1.5 : 2;
+  const height =
+    pad * 2 + headerH + 16 + kpiGridH + 14 + tableHeaderH + tableBodyH + 14 + footerH;
+  const scale = 2;
 
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
+  canvas.width = width * scale;
+  canvas.height = height * scale;
 
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) {
+    return { ok: false, filename, error: 'Canvas tidak didukung oleh perangkat ini.' };
+  }
   ctx.scale(scale, scale);
 
   // Outer neutral backdrop
@@ -491,7 +672,7 @@ export function downloadSantriFullReportCardPng({
 
   // Main rounded card
   const cardH = height - pad * 2;
-  drawRoundedRect(ctx, pad, pad, cardW, cardH, 22);
+  drawRoundedRect(ctx, pad, pad, cardW, cardH, 20);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.lineWidth = 2;
@@ -500,50 +681,44 @@ export function downloadSantriFullReportCardPng({
 
   // Emerald header strip
   ctx.save();
-  drawRoundedRect(ctx, pad, pad, cardW, cardH, 22);
+  drawRoundedRect(ctx, pad, pad, cardW, cardH, 20);
   ctx.clip();
   ctx.fillStyle = '#059669';
   ctx.fillRect(pad, pad, cardW, headerH);
   ctx.restore();
 
   ctx.fillStyle = '#D1FAE5';
-  ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-  ctx.fillText('KARTU LAPORAN SHOLAT LENGKAP SANTRI', innerX, pad + 34);
+  ctx.font = '600 11.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('TOTAL LAPORAN SHOLAT KESELURUHAN', innerX, pad + 30);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(truncateCanvasText(ctx, santri.nama_lengkap, innerW - 220), innerX, pad + 64);
+  ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText(truncateCanvasText(ctx, santri.nama_lengkap, innerW), innerX, pad + 58);
 
-  const kelasText = santri.kelas || santri.kamar
-    ? `${santri.kelas ? `Kelas ${santri.kelas}` : ''}${santri.kelas && santri.kamar ? ' · ' : ''}${santri.kamar ? `Kamar ${santri.kamar}` : ''}`
-    : santri.kelas_kamar;
+  const kelasText =
+    santri.kelas || santri.kamar
+      ? `${santri.kelas ? `Kelas ${santri.kelas}` : ''}${
+          santri.kelas && santri.kamar ? ' · ' : ''
+        }${santri.kamar ? `Kamar ${santri.kamar}` : ''}`
+      : santri.kelas_kamar;
   ctx.fillStyle = '#ECFDF5';
-  ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+  ctx.font = '500 12px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    truncateCanvasText(ctx, `${kelasText} · Periode: ${periodLabel}`, innerW - 220),
+    truncateCanvasText(ctx, `${kelasText} · Periode: ${periodLabel}`, innerW),
     innerX,
-    pad + 86
+    pad + 78
   );
 
-  // Printed timestamp top-right
-  ctx.fillStyle = '#ECFDF5';
-  ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const printTxt = `Dicetak: ${printedAtLabel}`;
-  const printW = ctx.measureText(printTxt).width;
-  ctx.fillText(printTxt, innerX + innerW - printW, pad + 34);
+  let y = pad + headerH + 16;
 
-  let y = pad + headerH + 22;
-
-  // 4 Summary KPI Boxes
-  const kpiGap = 12;
-  const kpiW = (innerW - kpiGap * 3) / 4;
-  const kpiH = 72;
+  // 2x2 Summary KPI Grid
   const totalPossible = logs.length * SHOLAT_LIST.length;
   const fillRate = totalPossible > 0 ? Math.round((totalSlotsFilled / totalPossible) * 100) : 0;
+  const jamaahPct = totalSlotsFilled > 0 ? Math.round((totalJamaah / totalSlotsFilled) * 100) : 0;
 
   const kpis = [
     {
-      label: 'HARI MELAPOR',
+      label: 'TOTAL HARI MELAPOR',
       value: `${logs.length} Hari`,
       sub: logs.length > 0 ? `${fillRate}% kelengkapan` : 'Belum ada data',
       bg: '#F8FAFC',
@@ -551,27 +726,24 @@ export function downloadSantriFullReportCardPng({
       valColor: '#0F172A',
     },
     {
-      label: 'TOTAL WAKTU TERISI',
+      label: 'TOTAL SHOLAT TERISI',
       value: `${totalSlotsFilled} / ${totalPossible}`,
-      sub: `${SHOLAT_LIST.length} waktu per hari`,
+      sub: `${SHOLAT_LIST.length} waktu sholat per hari`,
       bg: '#F8FAFC',
       border: '#E2E8F0',
       valColor: '#0F172A',
     },
     {
-      label: 'JAMAAH / MUNFARID',
-      value: `${totalJamaah} J · ${totalMunfarid} M`,
-      sub:
-        totalSlotsFilled > 0
-          ? `${Math.round((totalJamaah / totalSlotsFilled) * 100)}% berjamaah`
-          : '0% berjamaah',
+      label: 'JAMAAH / TIDAK JAMAAH',
+      value: `${totalJamaah} Jamaah · ${totalMunfarid} Tidak`,
+      sub: `${jamaahPct}% dilaksanakan berjamaah`,
       bg: '#ECFDF5',
       border: '#A7F3D0',
       valColor: '#047857',
     },
     {
       label: 'KETEPATAN WAKTU',
-      value: `${totalOnTime} Tepat`,
+      value: `${totalOnTime} Tepat Waktu`,
       sub: `${totalLate} terlambat lapor`,
       bg: totalLate > 0 ? '#FFFBEB' : '#F8FAFC',
       border: totalLate > 0 ? '#FDE68A' : '#E2E8F0',
@@ -580,8 +752,12 @@ export function downloadSantriFullReportCardPng({
   ];
 
   kpis.forEach((kpi, idx) => {
-    const kx = innerX + idx * (kpiW + kpiGap);
-    drawRoundedRect(ctx, kx, y, kpiW, kpiH, 12);
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const kx = innerX + col * (kpiW + kpiGap);
+    const ky = y + row * (kpiH + kpiGap);
+
+    drawRoundedRect(ctx, kx, ky, kpiW, kpiH, 12);
     ctx.fillStyle = kpi.bg;
     ctx.fill();
     ctx.lineWidth = 1;
@@ -590,231 +766,107 @@ export function downloadSantriFullReportCardPng({
 
     ctx.fillStyle = '#64748B';
     ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-    ctx.fillText(kpi.label, kx + 14, y + 20);
+    ctx.fillText(kpi.label, kx + 14, ky + 19);
 
     ctx.fillStyle = kpi.valColor;
-    ctx.font = '700 17px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(truncateCanvasText(ctx, kpi.value, kpiW - 28), kx + 14, y + 44);
+    ctx.font = '700 16px system-ui, -apple-system, sans-serif';
+    ctx.fillText(truncateCanvasText(ctx, kpi.value, kpiW - 28), kx + 14, ky + 41);
 
     ctx.fillStyle = '#64748B';
     ctx.font = '500 11px system-ui, -apple-system, sans-serif';
-    ctx.fillText(truncateCanvasText(ctx, kpi.sub, kpiW - 28), kx + 14, y + 61);
+    ctx.fillText(truncateCanvasText(ctx, kpi.sub, kpiW - 28), kx + 14, ky + 58);
   });
 
-  y += kpiSectionH;
-
-  // Per-Sholat Breakdown (7 boxes)
-  ctx.fillStyle = '#0F172A';
-  ctx.font = '700 13px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Rekap per Waktu Sholat', innerX, y + 10);
-
-  const slotGap = 8;
-  const slotBoxW = (innerW - slotGap * (SHOLAT_LIST.length - 1)) / SHOLAT_LIST.length;
-  const slotBoxY = y + 20;
-  const slotBoxH = 68;
-
-  SHOLAT_LIST.forEach((slot, idx) => {
-    const sx = innerX + idx * (slotBoxW + slotGap);
-    const st = perSlotStats.get(slot.key)!;
-
-    drawRoundedRect(ctx, sx, slotBoxY, slotBoxW, slotBoxH, 10);
-    ctx.fillStyle = '#F8FAFC';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#E2E8F0';
-    ctx.stroke();
-
-    ctx.fillStyle = '#0F172A';
-    ctx.font = '700 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText(slot.label, sx + 10, slotBoxY + 20);
-
-    ctx.fillStyle = '#047857';
-    ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(`${st.jamaah}J · ${st.munfarid}M`, sx + 10, slotBoxY + 40);
-
-    ctx.fillStyle = st.late > 0 ? '#B45309' : '#64748B';
-    ctx.font = '500 10px system-ui, -apple-system, sans-serif';
-    ctx.fillText(st.late > 0 ? `${st.late} telat` : `${st.total}x lapor`, sx + 10, slotBoxY + 57);
-  });
-
-  y += slotSectionH;
-
-  // Daily Table Heading
-  ctx.fillStyle = '#0F172A';
-  ctx.font = '700 13px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`Rincian Harian Lengkap (${logs.length} Hari)`, innerX, y + 8);
-
-  const tableY = y + 18;
-  const dateColW = 156;
-  const slotColW = 90;
-  const summaryColW = innerW - dateColW - slotColW * SHOLAT_LIST.length; // 110
-
-  // Outer table container
-  drawRoundedRect(ctx, innerX, tableY, innerW, tableHeaderH + tableBodyH, 12);
+  // 7-Sholat Totals Table
+  y += kpiGridH + 14;
+  drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = '#E2E8F0';
   ctx.stroke();
 
-  // Table header background
   ctx.save();
-  drawRoundedRect(ctx, innerX, tableY, innerW, tableHeaderH + tableBodyH, 12);
+  drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
   ctx.clip();
   ctx.fillStyle = '#F1F5F9';
-  ctx.fillRect(innerX, tableY, innerW, tableHeaderH);
+  ctx.fillRect(innerX, y, innerW, tableHeaderH);
   ctx.restore();
 
+  const colJamaahCenterX = innerX + 225;
+  const colTidakCenterX = innerX + 340;
+  const colTelatCenterX = innerX + 455;
+  const colTotalRightX = innerX + innerW - 18;
+
+  const drawCenteredText = (
+    text: string,
+    centerX: number,
+    baselineY: number
+  ) => {
+    const w = ctx.measureText(text).width;
+    ctx.fillText(text, centerX - w / 2, baselineY);
+  };
+
   ctx.fillStyle = '#475569';
-  ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Tanggal', innerX + 12, tableY + 23);
+  ctx.font = '700 11.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Waktu Sholat', innerX + 18, y + 23);
+  drawCenteredText('Jamaah', colJamaahCenterX, y + 23);
+  drawCenteredText('Tidak Jamaah', colTidakCenterX, y + 23);
+  drawCenteredText('Terlambat', colTelatCenterX, y + 23);
+  const hdrTotal = 'Total';
+  const hdrTotalW = ctx.measureText(hdrTotal).width;
+  ctx.fillText(hdrTotal, colTotalRightX - hdrTotalW, y + 23);
 
   SHOLAT_LIST.forEach((slot, idx) => {
-    const cx = innerX + dateColW + idx * slotColW;
-    const labelW = ctx.measureText(slot.label).width;
-    ctx.fillText(slot.label, cx + (slotColW - labelW) / 2, tableY + 23);
+    const ry = y + tableHeaderH + idx * rowH;
+    const st = perSlotStats.get(slot.key)!;
+
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(innerX, ry, innerW, 1);
+
+    if (idx % 2 === 1) {
+      ctx.save();
+      drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
+      ctx.clip();
+      ctx.fillStyle = '#FAFBFD';
+      ctx.fillRect(innerX, ry + 1, innerW, rowH - 1);
+      ctx.restore();
+    }
+
+    // Prayer name
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(slot.label, innerX + 18, ry + 26);
+
+    // Jamaah count
+    ctx.fillStyle = '#047857';
+    ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.jamaah}x`, colJamaahCenterX, ry + 26);
+
+    // Tidak Jamaah (Munfarid) count
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.munfarid}x`, colTidakCenterX, ry + 26);
+
+    // Terlambat count
+    ctx.fillStyle = st.late > 0 ? '#B45309' : '#94A3B8';
+    ctx.font = '600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.late}x`, colTelatCenterX, ry + 26);
+
+    // Total filled out of logs.length
+    const totalTxt = `${st.total} / ${logs.length}`;
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const totalW = ctx.measureText(totalTxt).width;
+    ctx.fillText(totalTxt, colTotalRightX - totalW, ry + 26);
   });
 
-  const sumHdr = 'Ket.';
-  const sumHdrW = ctx.measureText(sumHdr).width;
-  ctx.fillText(
-    sumHdr,
-    innerX + dateColW + SHOLAT_LIST.length * slotColW + (summaryColW - sumHdrW) / 2,
-    tableY + 23
-  );
+  // Footer timestamp
+  const footY = y + tableHeaderH + tableBodyH + 22;
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillText(`Dicetak: ${printedAtLabel}`, innerX, footY);
 
-  if (shownLogs.length === 0) {
-    ctx.fillStyle = '#64748B';
-    ctx.font = '500 13px system-ui, -apple-system, sans-serif';
-    const emptyMsg = 'Belum ada laporan sholat yang tercatat pada periode ini.';
-    const emptyW = ctx.measureText(emptyMsg).width;
-    ctx.fillText(emptyMsg, innerX + (innerW - emptyW) / 2, tableY + tableHeaderH + 48);
-  } else {
-    shownLogs.forEach((log, rIdx) => {
-      const ry = tableY + tableHeaderH + rIdx * rowH;
-
-      // Subtle zebra background
-      if (rIdx % 2 === 1) {
-        ctx.save();
-        drawRoundedRect(ctx, innerX, tableY, innerW, tableHeaderH + tableBodyH, 12);
-        ctx.clip();
-        ctx.fillStyle = '#F8FAFC';
-        ctx.fillRect(innerX, ry, innerW, rowH);
-        ctx.restore();
-      }
-
-      // Row divider
-      ctx.fillStyle = '#E2E8F0';
-      ctx.fillRect(innerX, ry, innerW, 1);
-
-      // Date cell
-      const { dateLabel, dayLabel } = formatCompactWibDate(log.tanggal);
-      ctx.fillStyle = '#0F172A';
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-      ctx.fillText(truncateCanvasText(ctx, dateLabel, dateColW - 20), innerX + 12, ry + 18);
-
-      ctx.fillStyle = '#64748B';
-      ctx.font = '500 10px system-ui, -apple-system, sans-serif';
-      ctx.fillText(truncateCanvasText(ctx, dayLabel, dateColW - 20), innerX + 12, ry + 33);
-
-      let filledDay = 0;
-      let jamaahDay = 0;
-      let lateDay = 0;
-
-      // 7 Sholat cells
-      SHOLAT_LIST.forEach((slot, sIdx) => {
-        const cx = innerX + dateColW + sIdx * slotColW;
-        const entry = log.sholat_data?.[slot.key];
-
-        // Vertical column divider
-        ctx.fillStyle = '#F1F5F9';
-        ctx.fillRect(cx, ry, 1, rowH);
-
-        if (!entry) {
-          ctx.fillStyle = '#CBD5E1';
-          ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-          const dashW = ctx.measureText('-').width;
-          ctx.fillText('-', cx + (slotColW - dashW) / 2, ry + 26);
-          return;
-        }
-
-        filledDay += 1;
-        if (entry.status === 'Jamaah') jamaahDay += 1;
-        if (entry.is_late_report) lateDay += 1;
-
-        // Cell pill tint
-        drawRoundedRect(ctx, cx + 5, ry + 5, slotColW - 10, rowH - 10, 7);
-        ctx.fillStyle = entry.is_late_report
-          ? '#FFFBEB'
-          : entry.status === 'Jamaah'
-            ? '#ECFDF5'
-            : '#F1F5F9';
-        ctx.fill();
-
-        const statusTxt = `${entry.status}${entry.is_late_report ? '*' : ''}`;
-        ctx.fillStyle = entry.is_late_report
-          ? '#B45309'
-          : entry.status === 'Jamaah'
-            ? '#047857'
-            : '#334155';
-        ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-        const stW = ctx.measureText(statusTxt).width;
-        ctx.fillText(statusTxt, cx + (slotColW - stW) / 2, ry + 19);
-
-        const hhmm = formatCompactWibHHMM(entry.reported_at);
-        if (hhmm) {
-          ctx.fillStyle = '#64748B';
-          ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-          const tw = ctx.measureText(hhmm).width;
-          ctx.fillText(hhmm, cx + (slotColW - tw) / 2, ry + 32);
-        }
-      });
-
-      // Summary column
-      const sumX = innerX + dateColW + SHOLAT_LIST.length * slotColW;
-      ctx.fillStyle = '#F1F5F9';
-      ctx.fillRect(sumX, ry, 1, rowH);
-
-      const countTxt = `${filledDay}/7 · ${jamaahDay}J`;
-      ctx.fillStyle = '#0F172A';
-      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const cW = ctx.measureText(countTxt).width;
-      ctx.fillText(countTxt, sumX + (summaryColW - cW) / 2, ry + 19);
-
-      const noteTxt =
-        lateDay > 0
-          ? `${lateDay} Telat`
-          : log.edit_count > 0
-            ? `Edit ${log.edit_count}x`
-            : 'Tepat';
-      ctx.fillStyle = lateDay > 0 ? '#B45309' : log.edit_count > 0 ? '#64748B' : '#059669';
-      ctx.font = '600 9.5px system-ui, -apple-system, sans-serif';
-      const nW = ctx.measureText(noteTxt).width;
-      ctx.fillText(noteTxt, sumX + (summaryColW - nW) / 2, ry + 33);
-    });
-  }
-
-  // Footer note
-  const footY = tableY + tableHeaderH + tableBodyH + 22;
-  ctx.fillStyle = '#64748B';
-  ctx.font = '500 11px system-ui, -apple-system, sans-serif';
-  ctx.fillText(
-    'Keterangan: Hijau = Jamaah · Abu-abu = Munfarid · Tanda * = Terlambat lapor · Jam tercatat dalam WIB',
-    innerX,
-    footY
-  );
-  if (wasTruncated) {
-    ctx.fillStyle = '#B45309';
-    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      `Menampilkan ${MAX_PNG_ROWS} hari terbaru dari total ${logs.length} hari tercatat.`,
-      innerX,
-      footY + 18
-    );
-  }
-
-  triggerCanvasPngDownload(
-    canvas,
-    `kartu-laporan-lengkap-${slugifyFilename(santri.nama_lengkap)}.png`
-  );
+  return triggerCanvasPngDownload(canvas, filename);
 }
+

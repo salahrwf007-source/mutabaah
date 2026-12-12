@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Clock,
   Download,
-  Eye,
   FileEdit,
   FileText,
   Loader2,
@@ -33,8 +32,8 @@ import type {
 import { useBackHandler } from '../lib/backNavigation';
 import { SHOLAT_LIST } from '../types/ibadah';
 import type {
+  DailyLogRow,
   MonthCalendarDaySummary,
-  UstadzahDailyLogView,
 } from '../types/ibadah';
 import { SantriFullReportModal } from './SantriFullReportModal';
 
@@ -43,7 +42,6 @@ interface AdminCalendarReportViewProps {
   userId: string;
   initialTanggalWib: string;
   isOnline: boolean;
-  onOpenDetail: (log: UstadzahDailyLogView) => void;
   onOpenTimeSettings: () => void;
   onOpenSantriManagement: () => void;
 }
@@ -102,7 +100,6 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
   userId,
   initialTanggalWib,
   isOnline,
-  onOpenDetail,
   onOpenTimeSettings,
   onOpenSantriManagement,
 }) => {
@@ -121,6 +118,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
     kelas: string;
     kamar: string;
     kelas_kamar: string;
+    log?: DailyLogRow | null;
   } | null>(null);
 
   useBackHandler(isExpanded, () => setIsExpanded(false));
@@ -819,33 +817,17 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                         </td>
 
                         <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedSantriForCard(row);
-                              }}
-                              className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                            >
-                              <FileText className="h-3.5 w-3.5" />
-                              Kartu
-                            </button>
-                            {log && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onOpenDetail(log);
-                                }}
-                                title="Detail hari ini & log audit"
-                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                              >
-                                <Eye className="h-3.5 w-3.5 text-slate-500" />
-                                Harian
-                              </button>
-                            )}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedSantriForCard(row);
+                            }}
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            Kartu Laporan
+                          </button>
                         </td>
                       </tr>
                     );
@@ -1043,7 +1025,6 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
         selectedDate={tanggal}
         isOnline={isOnline}
         onClose={() => setSelectedSantriForCard(null)}
-        onOpenSingleDayAudit={onOpenDetail}
       />
     </div>
   );

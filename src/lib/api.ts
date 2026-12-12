@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import type {
   AuditHistoryItem,
   AuthResponse,
@@ -26,6 +29,8 @@ const DERIVED_EDGE_FUNCTION_URL = SUPABASE_PROJECT_URL
   ? `${SUPABASE_PROJECT_URL.replace(/\/+$/, '')}/functions/v1/ibadah-api`
   : '';
 
+// Route all environments (web preview, Railway, and Capacitor Android APK)
+// to the deployed Supabase Edge Function unless VITE_API_BASE_URL overrides it.
 export const API_BASE_URL = EXPLICIT_API_BASE_URL || DERIVED_EDGE_FUNCTION_URL;
 
 export function resolveApiUrl(url: string): string {
@@ -48,15 +53,18 @@ export async function apiRequest<T>(
   options: RequestInit = {},
   token?: string | null
 ): Promise<T> {
+  const isSupabaseEdgeTarget = API_BASE_URL.includes('.supabase.co/functions/');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Requested-With': 'MutabaahApp',
-    ...(SUPABASE_PUBLISHABLE_KEY ? { apikey: SUPABASE_PUBLISHABLE_KEY } : {}),
+    ...(isSupabaseEdgeTarget && SUPABASE_PUBLISHABLE_KEY
+      ? { apikey: SUPABASE_PUBLISHABLE_KEY }
+      : {}),
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
-  } else if (SUPABASE_PUBLISHABLE_KEY) {
+  } else if (isSupabaseEdgeTarget && SUPABASE_PUBLISHABLE_KEY) {
     headers.Authorization = `Bearer ${SUPABASE_PUBLISHABLE_KEY}`;
   }
 
@@ -76,7 +84,12 @@ export async function apiRequest<T>(
     throw new ApiError('Respons server tidak valid.', res.status);
   }
   if (!res.ok) {
-    const errMsg = typeof data.error === 'string' ? data.error : `Permintaan gagal (${res.status})`;
+    const errMsg =
+      typeof data.error === 'string'
+        ? data.error
+        : typeof data.message === 'string'
+          ? data.message
+          : `Permintaan gagal (${res.status})`;
     throw new ApiError(errMsg, res.status);
   }
   return data as T;
@@ -478,15 +491,43 @@ export function downloadCsvFile(
     ...rows.map((r) => r.map(escapeCsvCell).join(',')),
   ];
   const csvContent = '\uFEFF' + lines.join('\r\n');
+
+  if (typeof Capacitor?.isNativePlatform === 'function' && Capacitor.isNativePlatform()) {
+    void (async () => {
+      try {
+        const writeRes = await Filesystem.writeFile({
+          path: filename,
+          data: csvContent,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        await Share.share({
+          title: filename,
+          dialogTitle: 'Simpan / Bagikan File CSV',
+          files: [writeRes.uri],
+        });
+      } catch {
+        // Ignore cancelled/failed native share
+      }
+    })();
+    return;
+  }
+
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
+  link.download = filename;
   link.setAttribute('download', filename);
+  link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    if (link.parentNode) {
+      link.parentNode.removeChild(link);
+    }
+    URL.revokeObjectURL(url);
+  }, 5000);
 }
 
 export function formatWibTime(isoString?: string | null): string {
