@@ -19,10 +19,12 @@
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     background-color: var(--app-bg, #f8fafc);
+    overscroll-behavior-y: contain;
   }
 
   body {
     background-color: transparent;
+    overscroll-behavior-y: contain;
   }
 
   .tabular-nums {

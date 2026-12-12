@@ -12,7 +12,6 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
-  RefreshCw,
   Search,
   SlidersHorizontal,
   WifiOff,
@@ -35,6 +34,7 @@ import type {
   DailyLogRow,
   MonthCalendarDaySummary,
 } from '../types/ibadah';
+import { PullToRefresh } from './PullToRefresh';
 import { SantriFullReportModal } from './SantriFullReportModal';
 
 interface AdminCalendarReportViewProps {
@@ -61,6 +61,17 @@ const MONTH_NAMES_ID = [
   'November',
   'Desember',
 ];
+
+const CACHE_TTL_TODAY_MS = 2 * 60 * 1000;
+const CACHE_TTL_HISTORY_MS = 10 * 60 * 1000;
+
+function isCacheFresh(syncedAt: string | undefined, ttlMs: number): boolean {
+  if (!syncedAt) return false;
+  const ts = new Date(syncedAt).getTime();
+  if (Number.isNaN(ts)) return false;
+  const age = Date.now() - ts;
+  return age >= 0 && age < ttlMs;
+}
 
 function parseYearMonth(dateStr: string): { year: number; month: number } {
   const parts = dateStr.split('-').map(Number);
@@ -128,11 +139,11 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
 
   const [data, setData] = useState<UstadzahLogsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState('');
 
   // Horizontal swipe gesture tracking for the top calendar panel
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const fullscreenListRef = useRef<HTMLDivElement | null>(null);
 
   const cacheKey = `mutabaah_admin_logs_${userId}_${tanggal}`;
   const monthCacheKey = `mutabaah_admin_month_${userId}_${viewYear}_${viewMonth}`;
@@ -149,56 +160,95 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
     }
   }, [cacheKey]);
 
-  const readCachedMonth = useCallback((): UstadzahMonthSummaryResponse | null => {
+  const readCachedMonth = useCallback((): {
+    data: UstadzahMonthSummaryResponse;
+    syncedAt: string;
+  } | null => {
     try {
       const raw = localStorage.getItem(monthCacheKey);
-      return raw ? (JSON.parse(raw) as UstadzahMonthSummaryResponse) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as
+        | { data?: UstadzahMonthSummaryResponse; syncedAt?: string }
+        | UstadzahMonthSummaryResponse;
+      if ('data' in parsed && parsed.data && Array.isArray(parsed.data.days)) {
+        return { data: parsed.data, syncedAt: parsed.syncedAt || '' };
+      }
+      if ('days' in parsed && Array.isArray(parsed.days)) {
+        return { data: parsed, syncedAt: '' };
+      }
+      return null;
     } catch {
       return null;
     }
   }, [monthCacheKey]);
 
-  const loadMonthSummary = useCallback(async () => {
-    if (!navigator.onLine) {
+  const loadMonthSummary = useCallback(
+    async (force = false) => {
       const cached = readCachedMonth();
-      if (cached) setMonthData(cached);
-      return;
-    }
-    setMonthLoading(true);
-    try {
-      const res = await fetchUstadzahMonthSummary(token, viewYear, viewMonth);
-      setMonthData(res);
-      try {
-        localStorage.setItem(monthCacheKey, JSON.stringify(res));
-      } catch {
-        // Ignore storage quota errors
+      if (!navigator.onLine) {
+        if (cached) setMonthData(cached.data);
+        return;
       }
-    } catch {
-      const cached = readCachedMonth();
-      if (cached) setMonthData(cached);
-    } finally {
-      setMonthLoading(false);
-    }
-  }, [token, viewYear, viewMonth, monthCacheKey, readCachedMonth]);
+
+      const isCurrentMonth =
+        viewYear === initialYM.year && viewMonth === initialYM.month;
+      const ttl = isCurrentMonth ? CACHE_TTL_TODAY_MS : CACHE_TTL_HISTORY_MS;
+      if (!force && cached && isCacheFresh(cached.syncedAt, ttl)) {
+        setMonthData(cached.data);
+        return;
+      }
+
+      if (cached) {
+        setMonthData(cached.data);
+      }
+      setMonthLoading(true);
+      try {
+        const res = await fetchUstadzahMonthSummary(token, viewYear, viewMonth);
+        setMonthData(res);
+        try {
+          localStorage.setItem(
+            monthCacheKey,
+            JSON.stringify({ data: res, syncedAt: new Date().toISOString() })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      } catch {
+        if (cached) setMonthData(cached.data);
+      } finally {
+        setMonthLoading(false);
+      }
+    },
+    [token, viewYear, viewMonth, initialYM.year, initialYM.month, monthCacheKey, readCachedMonth]
+  );
 
   const loadLogs = useCallback(
-    async (silent = false) => {
+    async (silent = false, force = false) => {
+      const cached = readCachedSnapshot();
+
       if (!navigator.onLine) {
-        const cached = readCachedSnapshot();
         if (cached) {
           setData(cached.data);
         } else {
           setData((prev) => (prev && prev.tanggal !== tanggal ? null : prev));
         }
         setLoading(false);
-        setIsSyncing(false);
         setError('');
         return;
       }
 
-      if (silent) {
-        setIsSyncing(true);
-      } else {
+      const ttl = tanggal >= initialTanggalWib ? CACHE_TTL_TODAY_MS : CACHE_TTL_HISTORY_MS;
+      if (!force && cached && isCacheFresh(cached.syncedAt, ttl)) {
+        setData(cached.data);
+        setLoading(false);
+        setError('');
+        return;
+      }
+
+      if (cached) {
+        setData(cached.data);
+        setLoading(false);
+      } else if (!silent) {
         setLoading(true);
       }
       setError('');
@@ -206,9 +256,9 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
       try {
         const res = await fetchUstadzahLogs(token, {
           tanggal,
-          kelas: kelasFilter,
-          status: statusFilter,
-          search,
+          kelas: '',
+          status: 'semua',
+          search: '',
           page: 1,
           pageSize: 500,
         });
@@ -218,83 +268,55 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
         const nowIso = new Date().toISOString();
         setData(res);
 
-        if (!kelasFilter && statusFilter === 'semua' && !search) {
-          try {
-            localStorage.setItem(cacheKey, JSON.stringify({ data: res, syncedAt: nowIso }));
-          } catch {
-            // Ignore storage quota errors
-          }
-          const activeSantriIds = new Set(res.items.map((item) => item.santri_id));
-          pruneAdminReportCachesByActiveSantri(userId, activeSantriIds, monthCacheKey);
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ data: res, syncedAt: nowIso }));
+        } catch {
+          // Ignore storage quota errors
         }
+        const activeSantriIds = new Set(res.items.map((item) => item.santri_id));
+        pruneAdminReportCachesByActiveSantri(userId, activeSantriIds, monthCacheKey);
       } catch (err) {
-        if (!navigator.onLine) {
-          const cached = readCachedSnapshot();
-          if (cached) {
-            setData(cached.data);
-          }
+        if (cached) {
+          setData(cached.data);
         } else if (!silent) {
           setError(err instanceof Error ? err.message : 'Gagal memuat rekap sholat.');
         }
       } finally {
         setLoading(false);
-        setIsSyncing(false);
       }
     },
-    [token, userId, tanggal, kelasFilter, statusFilter, search, cacheKey, monthCacheKey, readCachedSnapshot]
+    [token, userId, tanggal, initialTanggalWib, cacheKey, monthCacheKey, readCachedSnapshot]
   );
 
-  // Hydrate offline snapshot ONLY when offline; when online clear previous date's data until fresh fetch arrives
+  // Hydrate cached snapshot immediately on date change so UI switches instantly
   useEffect(() => {
-    if (!isOnline || !navigator.onLine) {
-      const cached = readCachedSnapshot();
-      if (cached) {
-        setData(cached.data);
-      } else {
-        setData((prev) => (prev && prev.tanggal !== tanggal ? null : prev));
-      }
+    const cached = readCachedSnapshot();
+    if (cached) {
+      setData(cached.data);
     } else {
       setData((prev) => (prev && prev.tanggal !== tanggal ? null : prev));
     }
-  }, [isOnline, tanggal, readCachedSnapshot]);
+  }, [tanggal, readCachedSnapshot]);
 
-  // Load month summary when viewed month changes or comes online
+  // Load month summary when viewed month changes or comes online (respects TTL cache)
   useEffect(() => {
-    void loadMonthSummary();
+    void loadMonthSummary(false);
   }, [viewYear, viewMonth, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Load & auto-sync selected date logs
+  // Load selected date logs when date changes or comes online (respects TTL cache; no background polling)
   useEffect(() => {
     if (!isOnline) {
       setLoading(false);
-      setIsSyncing(false);
       return;
     }
 
-    void loadLogs(false);
+    void loadLogs(false, false);
+  }, [isOnline, tanggal]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const handleFocusOrVisible = () => {
-      if (navigator.onLine && document.visibilityState === 'visible') {
-        void loadLogs(true);
-        void loadMonthSummary();
-      }
-    };
-
-    const intervalId = window.setInterval(() => {
-      if (navigator.onLine && document.visibilityState === 'visible') {
-        void loadLogs(true);
-      }
-    }, 15_000);
-
-    window.addEventListener('focus', handleFocusOrVisible);
-    document.addEventListener('visibilitychange', handleFocusOrVisible);
-
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', handleFocusOrVisible);
-      document.removeEventListener('visibilitychange', handleFocusOrVisible);
-    };
-  }, [isOnline, tanggal, kelasFilter, statusFilter, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  const handlePullRefresh = useCallback(async () => {
+    if (!isOnline) return;
+    await Promise.all([loadLogs(true, true), loadMonthSummary(true)]);
+  }, [isOnline, loadLogs, loadMonthSummary]);
 
   const handlePrevMonth = () => {
     const prev = shiftMonth(viewYear, viewMonth, -1);
@@ -354,7 +376,34 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
     }
   };
 
-  const items = Array.isArray(data?.items) ? data.items : [];
+  const allItems = useMemo(
+    () => (Array.isArray(data?.items) ? data.items : []),
+    [data]
+  );
+
+  const items = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allItems.filter((row) => {
+      if (kelasFilter && row.kelas_kamar !== kelasFilter) return false;
+      if (q) {
+        const matchName = row.nama_lengkap.toLowerCase().includes(q);
+        const matchKelas = row.kelas_kamar.toLowerCase().includes(q);
+        if (!matchName && !matchKelas) return false;
+      }
+      if (statusFilter === 'sudah_lapor') return Boolean(row.log);
+      if (statusFilter === 'belum_lapor') return !row.log;
+      if (statusFilter === 'terlambat') {
+        return Boolean(row.log?.anomaly_flags?.some((f) => f.startsWith('Terlambat Lapor')));
+      }
+      if (statusFilter === 'anomali') {
+        return Boolean(row.log?.anomaly_flags?.some((f) => f.startsWith('Perlu Dicek')));
+      }
+      if (statusFilter === 'diedit') {
+        return (row.log?.edit_count || 0) > 0;
+      }
+      return true;
+    });
+  }, [allItems, kelasFilter, search, statusFilter]);
 
   const handleExportCsv = () => {
     if (!data || items.length === 0) return;
@@ -457,18 +506,6 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              void loadLogs(false);
-              void loadMonthSummary();
-            }}
-            disabled={!isOnline || loading}
-            aria-label="Segarkan laporan"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading || isSyncing ? 'animate-spin' : ''}`} />
-          </button>
 
           <button
             type="button"
@@ -551,11 +588,298 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
       )}
 
       {/* Report List / Table */}
-      <div
-        className={`flex-1 overflow-y-auto bg-white ${
-          fullScreen ? '' : 'max-h-[420px] sm:max-h-[480px]'
-        }`}
-      >
+      {fullScreen ? (
+        <PullToRefresh
+          onRefresh={handlePullRefresh}
+          disabled={!isOnline}
+          scrollContainerRef={fullscreenListRef}
+          className="flex-1 flex flex-col min-h-0 bg-white"
+        >
+          <div ref={fullscreenListRef} className="flex-1 overflow-y-auto bg-white">
+            {loading ? (
+              <div className="px-4 py-12 text-center text-xs text-slate-500">
+                <Loader2 className="h-5 w-5 animate-spin text-emerald-600 mx-auto mb-2" />
+                Memuat laporan tanggal {tanggal}...
+              </div>
+            ) : !data || items.length === 0 ? (
+              <div className="px-4 py-12 text-center text-xs text-slate-500">
+                {summary.totalSantriAktif === 0 ? (
+                  <>
+                    Belum ada santri aktif terdaftar.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsExpanded(false);
+                        onOpenSantriManagement();
+                      }}
+                      className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800"
+                    >
+                      Buka Kelola Santri
+                    </button>{' '}
+                    untuk menambahkan santri.
+                  </>
+                ) : (
+                  'Tidak ada santri yang sesuai dengan filter pada tanggal ini.'
+                )}
+              </div>
+            ) : (
+              <>
+                {/* Mobile Compact Card List */}
+                <div className="divide-y divide-slate-100 md:hidden">
+                  {items.map((row) => {
+                    const log = row.log;
+                    const entries = log ? Object.values(log.sholat_data || {}) : [];
+                    const sholatCount = entries.length;
+                    const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
+                    const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
+                    const flags = Array.isArray(log?.anomaly_flags) ? log.anomaly_flags : [];
+                    const hasAnomaly = flags.some((f) => f.startsWith('Perlu Dicek'));
+                    const hasLate = flags.some((f) => f.startsWith('Terlambat Lapor'));
+                    const wasEdited = (log?.edit_count || 0) > 0;
+
+                    return (
+                      <div
+                        key={row.santri_id}
+                        onClick={() => setSelectedSantriForCard(row)}
+                        className={`px-4 py-3.5 transition-colors cursor-pointer hover:bg-slate-50 active:bg-slate-100/70 ${
+                          log ? '' : 'bg-slate-50/40'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSantriForCard(row);
+                              }}
+                              className="text-left text-sm font-semibold text-slate-900 hover:text-emerald-700 hover:underline underline-offset-2 truncate max-w-full block"
+                            >
+                              {row.nama_lengkap}
+                            </button>
+                            <div className="text-[11px] text-slate-500 truncate">{row.kelas_kamar}</div>
+                          </div>
+
+                          {log ? (
+                            <div className="text-right shrink-0">
+                              <span className="font-mono text-xs font-bold text-emerald-700 tabular-nums">
+                                {sholatCount}/{SHOLAT_LIST.length} Sholat
+                              </span>
+                              <div className="font-mono text-[10px] text-slate-500 tabular-nums">
+                                {formatWibTime(log.submitted_at)}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                              Belum Lapor
+                            </span>
+                          )}
+                        </div>
+
+                        {log && (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-mono text-slate-600 tabular-nums">
+                              {jamaahCount} Jamaah · {munfaridCount} Munfarid
+                            </span>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {!hasAnomaly && !hasLate && !wasEdited && (
+                                <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Tepat Waktu
+                                </span>
+                              )}
+                              {hasLate && (
+                                <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                                  <Clock className="h-3 w-3" />
+                                  Terlambat
+                                </span>
+                              )}
+                              {wasEdited && (
+                                <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                                  <FileEdit className="h-3 w-3" />
+                                  Edit {log.edit_count}x
+                                </span>
+                              )}
+                              {hasAnomaly && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Perlu Dicek
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="mt-2.5 grid grid-cols-4 gap-1">
+                          {SHOLAT_LIST.map((slot) => {
+                            const sEntry = log?.sholat_data[slot.key];
+                            return (
+                              <div
+                                key={slot.key}
+                                className={`rounded-lg px-1.5 py-1 text-center text-[10px] ${
+                                  !sEntry
+                                    ? 'bg-slate-100 text-slate-400'
+                                    : sEntry.status === 'Jamaah'
+                                      ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                      : 'bg-slate-200/80 text-slate-800 font-semibold'
+                                }`}
+                              >
+                                <div className="truncate">{slot.label}</div>
+                                <div className="truncate text-[9px]">
+                                  {sEntry ? (sEntry.status === 'Jamaah' ? 'Jamaah' : 'Munfarid') : '-'}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Santri &amp; Kamar</th>
+                        <th className="px-4 py-3 font-semibold">Rincian Sholat</th>
+                        <th className="px-4 py-3 font-semibold">Ringkasan</th>
+                        <th className="px-4 py-3 font-semibold">Status &amp; Peringatan</th>
+                        <th className="px-4 py-3 font-semibold text-right">Detail</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {items.map((row) => {
+                        const log = row.log;
+                        const entries = log ? Object.values(log.sholat_data || {}) : [];
+                        const sholatCount = entries.length;
+                        const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
+                        const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
+                        const flags = Array.isArray(log?.anomaly_flags) ? log.anomaly_flags : [];
+                        const hasAnomaly = flags.some((f) => f.startsWith('Perlu Dicek'));
+                        const hasLate = flags.some((f) => f.startsWith('Terlambat Lapor'));
+                        const wasEdited = (log?.edit_count || 0) > 0;
+
+                        return (
+                          <tr
+                            key={row.santri_id}
+                            onClick={() => setSelectedSantriForCard(row)}
+                            className={`transition-colors cursor-pointer hover:bg-slate-50 ${
+                              log ? '' : 'bg-slate-50/40'
+                            }`}
+                          >
+                            <td className="px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedSantriForCard(row);
+                                }}
+                                className="text-left font-semibold text-slate-900 hover:text-emerald-700 hover:underline underline-offset-2"
+                              >
+                                {row.nama_lengkap}
+                              </button>
+                              <div className="text-[11px] text-slate-500">{row.kelas_kamar}</div>
+                            </td>
+
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {SHOLAT_LIST.map((slot) => {
+                                  const sEntry = log?.sholat_data[slot.key];
+                                  return (
+                                    <span
+                                      key={slot.key}
+                                      title={`${slot.label}: ${sEntry ? sEntry.status : 'Belum Lapor'}`}
+                                      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                                        !sEntry
+                                          ? 'bg-slate-100 text-slate-400'
+                                          : sEntry.status === 'Jamaah'
+                                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                            : 'bg-slate-100 text-slate-800 border border-slate-300'
+                                      }`}
+                                    >
+                                      {slot.label.slice(0, 2)}: {sEntry ? sEntry.status.slice(0, 1) : '-'}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3">
+                              {log ? (
+                                <div>
+                                  <div className="font-mono font-semibold text-slate-900 tabular-nums">
+                                    {sholatCount}/{SHOLAT_LIST.length} ({jamaahCount}J · {munfaridCount}M)
+                                  </div>
+                                  <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+                                    {formatWibTime(log.submitted_at)}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">Belum ada laporan</span>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-3">
+                              {!log ? (
+                                <span className="text-slate-400 font-medium">Belum Lapor</span>
+                              ) : (
+                                <div className="flex flex-wrap gap-2 text-[11px]">
+                                  {!hasAnomaly && !hasLate && !wasEdited && (
+                                    <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                      Tepat Waktu
+                                    </span>
+                                  )}
+                                  {hasLate && (
+                                    <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                                      <Clock className="h-3.5 w-3.5" />
+                                      Terlambat Lapor
+                                    </span>
+                                  )}
+                                  {wasEdited && (
+                                    <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                                      <FileEdit className="h-3.5 w-3.5" />
+                                      Diedit ({log.edit_count}x)
+                                    </span>
+                                  )}
+                                  {hasAnomaly && (
+                                    <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                                      <AlertTriangle className="h-3.5 w-3.5" />
+                                      Perlu Dicek
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedSantriForCard(row);
+                                }}
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                Kartu Laporan
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </PullToRefresh>
+      ) : (
+        <div className="flex-1 overflow-y-auto bg-white max-h-[420px] sm:max-h-[480px]">
         {loading ? (
           <div className="px-4 py-12 text-center text-xs text-slate-500">
             <Loader2 className="h-5 w-5 animate-spin text-emerald-600 mx-auto mb-2" />
@@ -837,14 +1161,15 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
             </div>
           </>
         )}
-      </div>
-
+        </div>
+      )}
     </section>
   );
 
   return (
-    <div className="space-y-4">
-      {!isOnline && (
+    <PullToRefresh onRefresh={handlePullRefresh} disabled={!isOnline || isExpanded}>
+      <div className="space-y-4">
+        {!isOnline && (
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <WifiOff className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
           <div>
@@ -1026,6 +1351,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
         isOnline={isOnline}
         onClose={() => setSelectedSantriForCard(null)}
       />
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

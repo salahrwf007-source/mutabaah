@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Download,
   Loader2,
-  RefreshCw,
   Search,
   Trash2,
   UserCheck,
@@ -31,6 +30,9 @@ import {
   isNativeCapacitorApp,
 } from '../lib/pngCards';
 import type { SantriAccountRow } from '../types/ibadah';
+import { PullToRefresh } from './PullToRefresh';
+
+const SANTRI_LIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface SantriManagementViewProps {
   token: string | null;
@@ -43,8 +45,20 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   userId,
   onSantriChanged,
 }) => {
-  const [santris, setSantris] = useState<SantriAccountRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `mutabaah_admin_santri_list_${userId || 'default'}`;
+  const directoryScrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  const [santris, setSantris] = useState<SantriAccountRow[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(`mutabaah_admin_santri_list_${userId || 'default'}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as { items?: SantriAccountRow[] };
+      return Array.isArray(parsed.items) ? parsed.items : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => santris.length === 0);
 
   const [namaLengkap, setNamaLengkap] = useState('');
   const [kelas, setKelas] = useState('');
@@ -154,24 +168,59 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
     }
   };
 
-  const loadSantris = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetchUstadzahSantriList(token);
-      setSantris(res.items);
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal memuat akun santri.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  const loadSantris = useCallback(
+    async (force = false) => {
+      try {
+        const raw = window.localStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { items?: SantriAccountRow[]; cachedAt?: string };
+          if (Array.isArray(parsed.items)) {
+            setSantris(parsed.items);
+            const ts = parsed.cachedAt ? new Date(parsed.cachedAt).getTime() : 0;
+            if (!force && ts > 0 && Date.now() - ts < SANTRI_LIST_CACHE_TTL_MS) {
+              setLoading(false);
+              return;
+            }
+          }
+        }
+      } catch {
+        // Ignore cache parse error
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setLoading(false);
+        return;
+      }
+
+      setLoading((prev) => (santris.length === 0 ? true : prev));
+      try {
+        const res = await fetchUstadzahSantriList(token);
+        setSantris(res.items);
+        try {
+          window.localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ items: res.items, cachedAt: new Date().toISOString() })
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      } catch (err) {
+        if (santris.length === 0) {
+          setFeedback({
+            type: 'error',
+            text: err instanceof Error ? err.message : 'Gagal memuat akun santri.',
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token, cacheKey, santris.length]
+  );
 
   useEffect(() => {
-    loadSantris();
-  }, [loadSantris]);
+    void loadSantris(false);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kelasOptions = useMemo(() => {
     const set = new Set<string>();
@@ -231,7 +280,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
       });
       purgeAdminReportCaches(userId);
       onSantriChanged?.();
-      await loadSantris();
+      await loadSantris(true);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -264,7 +313,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
       await toggleSantriActive(token, s.id, !s.is_active);
       purgeAdminReportCaches(userId, s.is_active ? s.id : undefined);
       onSantriChanged?.(s.is_active ? s.id : undefined);
-      await loadSantris();
+      await loadSantris(true);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -292,7 +341,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
         type: 'success',
         text: `Akun santri ${deletedName} beserta seluruh riwayat laporannya telah dihapus permanen.`,
       });
-      await loadSantris();
+      await loadSantris(true);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -304,7 +353,8 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <PullToRefresh onRefresh={() => loadSantris(true)}>
+      <div className="space-y-4">
       {feedback && (
         <div
           className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-center gap-2 ${
@@ -430,14 +480,6 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={loadSantris}
-                  aria-label="Segarkan data santri"
-                  className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                >
-                  <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                </button>
-                <button
-                  type="button"
                   onClick={() => setShowDirectoryModal(false)}
                   aria-label="Tutup data semua santri"
                   className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800"
@@ -498,8 +540,12 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
           </div>
 
           {/* Unified Santri List */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-            <div className="mx-auto max-w-6xl space-y-3">
+          <div ref={directoryScrollRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+            <PullToRefresh
+              scrollContainerRef={directoryScrollRef}
+              onRefresh={() => loadSantris(true)}
+            >
+              <div className="mx-auto max-w-6xl space-y-3">
               {feedback && (
                 <div
                   className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-center gap-2 ${
@@ -666,7 +712,8 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
                   </>
                 )}
               </div>
-            </div>
+              </div>
+            </PullToRefresh>
           </div>
         </div>
       )}
@@ -817,6 +864,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PullToRefresh>
   );
 };

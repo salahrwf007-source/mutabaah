@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   BookOpenCheck,
   ClipboardCheck,
-  LogOut,
   Settings,
   UserPlus,
 } from 'lucide-react';
@@ -141,14 +140,6 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
               <Settings className="h-3.5 w-3.5 text-emerald-600" />
               <span className="hidden sm:inline">Pengaturan</span>
             </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Keluar</span>
-            </button>
           </div>
         </div>
       </header>
@@ -284,6 +275,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
       <ThemeSettingsModal
         isOpen={showThemeSettings}
         onClose={() => setShowThemeSettings(false)}
+        onLogout={onLogout}
       />
     </div>
   );

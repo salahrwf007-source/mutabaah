@@ -7,7 +7,6 @@ import {
   Download,
   FileEdit,
   Loader2,
-  RefreshCw,
   Share2,
   User,
   X,
@@ -28,6 +27,7 @@ import {
 } from '../lib/pngCards';
 import { SHOLAT_LIST } from '../types/ibadah';
 import type { AuditHistoryItem, DailyLogRow } from '../types/ibadah';
+import { PullToRefresh } from './PullToRefresh';
 
 interface SantriFullReportModalProps {
   isOpen: boolean;
@@ -60,6 +60,16 @@ const MONTH_NAMES_ID = [
   'November',
   'Desember',
 ];
+
+const REPORT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function isReportCacheFresh(cachedAt?: string): boolean {
+  if (!cachedAt) return false;
+  const ts = new Date(cachedAt).getTime();
+  if (Number.isNaN(ts)) return false;
+  const age = Date.now() - ts;
+  return age >= 0 && age < REPORT_CACHE_TTL_MS;
+}
 
 function formatMonthLabel(ym: string): string {
   const [y, m] = ym.split('-').map(Number);
@@ -124,53 +134,82 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
   const santriId = santriPreview?.santri_id || '';
   const cacheKey = santriId ? `mutabaah_admin_santri_full_${userId}_${santriId}` : '';
 
-  const readCache = useCallback((): SantriFullReportResponse | null => {
+  const readCache = useCallback((): {
+    data: SantriFullReportResponse;
+    cachedAt?: string;
+  } | null => {
     if (!cacheKey) return null;
     try {
       const raw = window.localStorage.getItem(cacheKey);
-      return raw ? (JSON.parse(raw) as SantriFullReportResponse) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as
+        | { data?: SantriFullReportResponse; cachedAt?: string }
+        | SantriFullReportResponse;
+      if ('data' in parsed && parsed.data && Array.isArray(parsed.data.logs)) {
+        return { data: parsed.data, cachedAt: parsed.cachedAt };
+      }
+      if ('logs' in parsed && Array.isArray(parsed.logs)) {
+        return { data: parsed };
+      }
+      return null;
     } catch {
       return null;
     }
   }, [cacheKey]);
 
-  const loadReport = useCallback(async () => {
-    if (!santriId) return;
-    if (!navigator.onLine) {
+  const loadReport = useCallback(
+    async (force = false): Promise<SantriFullReportResponse | null> => {
+      if (!santriId) return null;
       const cached = readCache();
-      if (cached) {
-        setReport(cached);
-        setError('');
-      } else {
-        setError('Sedang offline dan belum ada cache laporan untuk santri ini.');
-      }
-      setLoading(false);
-      return;
-    }
 
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetchSantriFullReport(token, santriId);
-      setReport(res);
-      if (cacheKey) {
-        try {
-          window.localStorage.setItem(cacheKey, JSON.stringify(res));
-        } catch {
-          // Ignore storage quota errors
+      if (!navigator.onLine) {
+        if (cached) {
+          setReport(cached.data);
+          setError('');
+          setLoading(false);
+          return cached.data;
         }
+        setError('Sedang offline dan belum ada cache laporan untuk santri ini.');
+        setLoading(false);
+        return null;
       }
-    } catch (err) {
-      const cached = readCache();
-      if (cached) {
-        setReport(cached);
-      } else {
+
+      if (!force && cached && isReportCacheFresh(cached.cachedAt)) {
+        setReport(cached.data);
+        setError('');
+        setLoading(false);
+        return cached.data;
+      }
+
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetchSantriFullReport(token, santriId);
+        setReport(res);
+        if (cacheKey) {
+          try {
+            window.localStorage.setItem(
+              cacheKey,
+              JSON.stringify({ data: res, cachedAt: new Date().toISOString() })
+            );
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+        return res;
+      } catch (err) {
+        if (cached) {
+          setReport(cached.data);
+          return cached.data;
+        }
         setError(err instanceof Error ? err.message : 'Gagal memuat laporan lengkap santri.');
+        return null;
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [santriId, token, cacheKey, readCache]);
+    },
+    [santriId, token, cacheKey, readCache]
+  );
 
   useEffect(() => {
     if (!isOpen || !santriId) return;
@@ -178,6 +217,7 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
     setActiveFocusDate(selectedDate);
     setAuditItems([]);
     setAuditError('');
+    setError('');
     setShowPngPreview(false);
     setDownloadNotice('');
     setDownloadError('');
@@ -186,8 +226,7 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
       return null;
     });
     const cached = readCache();
-    setReport(cached);
-    void loadReport();
+    setReport(cached?.data || null);
   }, [isOpen, santriId, selectedDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -227,9 +266,9 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
     return null;
   }, [allLogs, activeFocusDate, santriPreview?.log]);
 
-  // Lazy-load edit audit trail for whichever day is focused inside the unified card
+  // Lazy-load edit audit trail ONLY when edit_count > 0 to avoid wasted requests
   useEffect(() => {
-    if (!isOpen || !focusedLog) {
+    if (!isOpen || !focusedLog || focusedLog.edit_count <= 0) {
       setAuditItems([]);
       setAuditLoading(false);
       setAuditError('');
@@ -242,9 +281,7 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
 
     if (!navigator.onLine) {
       setAuditLoading(false);
-      if (focusedLog.edit_count > 0) {
-        setAuditError('Sedang offline — detail riwayat edit memerlukan koneksi internet.');
-      }
+      setAuditError('Sedang offline — detail riwayat edit memerlukan koneksi internet.');
       return;
     }
 
@@ -428,11 +465,48 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
     }
   };
 
+  const handleModalPullRefresh = useCallback(async () => {
+    if (!isOnline) return;
+    await loadReport(true);
+    if (focusedLog && focusedLog.edit_count > 0) {
+      setAuditLoading(true);
+      try {
+        const res = await fetchLogAuditHistory(token, focusedLog.id);
+        setAuditItems(res.items || []);
+        setAuditError('');
+      } catch (err) {
+        setAuditError(err instanceof Error ? err.message : 'Gagal memuat riwayat edit.');
+      } finally {
+        setAuditLoading(false);
+      }
+    }
+  }, [isOnline, loadReport, focusedLog, token]);
+
   const handleDownloadOverallPng = async () => {
     setDownloadError('');
     setDownloadNotice('');
     setExportingMode('overall');
     try {
+      let targetReport = report;
+      if (!targetReport) {
+        targetReport = await loadReport(true);
+        if (!targetReport) {
+          setDownloadError('Gagal memuat riwayat keseluruhan. Periksa koneksi internet.');
+          return;
+        }
+      }
+
+      const sourceLogs = targetReport.logs || [];
+      const logsForExport =
+        periodFilter === 'all'
+          ? sourceLogs
+          : sourceLogs.filter((l) => l.tanggal.startsWith(periodFilter));
+      const labelForExport =
+        periodFilter === 'all'
+          ? `Semua Riwayat (${logsForExport.length} Hari)`
+          : formatMonthLabel(periodFilter);
+      const santriForExport = targetReport.santri || activeSantri;
+
       const nowLabel =
         new Intl.DateTimeFormat('id-ID', {
           timeZone: 'Asia/Jakarta',
@@ -445,16 +519,16 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
         }).format(new Date()) + ' WIB';
 
       const result = downloadSantriOverallReportCardPng({
-        santri: activeSantri,
-        logs: filteredLogs,
-        periodLabel,
+        santri: santriForExport,
+        logs: logsForExport,
+        periodLabel: labelForExport,
         periodSlug: periodFilter === 'all' ? 'semua' : periodFilter,
         printedAtLabel: nowLabel,
       });
 
       await runPngDelivery(
         result,
-        `Laporan Keseluruhan ${activeSantri.nama_lengkap} (${periodLabel})`,
+        `Laporan Keseluruhan ${santriForExport.nama_lengkap} (${labelForExport})`,
         'Laporan keseluruhan'
       );
     } finally {
@@ -545,7 +619,7 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
           </div>
         </div>
 
-        {/* Filter & Action Toolbar */}
+        {/* Filter Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 sm:px-6 shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             <label htmlFor="santri-report-period" className="text-xs font-semibold text-slate-600">
@@ -557,7 +631,9 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
               onChange={(e) => setPeriodFilter(e.target.value)}
               className="min-h-[36px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 focus:border-emerald-600 focus:outline-none"
             >
-              <option value="all">Semua Riwayat ({allLogs.length} Hari)</option>
+              <option value="all">
+                {report ? `Semua Riwayat (${allLogs.length} Hari)` : 'Semua Riwayat'}
+              </option>
               {availableMonths.map((ym) => (
                 <option key={ym} value={ym}>
                   {formatMonthLabel(ym)}
@@ -565,23 +641,20 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
               ))}
             </select>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void loadReport()}
-              disabled={!isOnline || loading}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Segarkan</span>
-            </button>
-          </div>
+          <span className="text-[11px] text-slate-400">
+            Tarik layar ke bawah untuk memperbarui
+          </span>
         </div>
 
         {/* Scrollable Unified Body */}
-        <div ref={bodyScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 text-xs">
-          {error && (
+        <div ref={bodyScrollRef} className="flex-1 overflow-y-auto">
+          <PullToRefresh
+            scrollContainerRef={bodyScrollRef}
+            onRefresh={handleModalPullRefresh}
+            disabled={!isOnline}
+            className="p-4 sm:p-6 space-y-6 text-xs"
+          >
+            {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
               {error}
             </div>
@@ -756,12 +829,13 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
           <section aria-label="Ringkasan dan Riwayat Keseluruhan" className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900">
-                Ringkasan &amp; Riwayat Keseluruhan · {periodLabel}
+                Ringkasan &amp; Riwayat Keseluruhan
+                {report ? ` · ${periodLabel}` : ''}
               </h3>
               {loading && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-                  Menyinkronkan riwayat...
+                  Memuat riwayat...
                 </span>
               )}
             </div>
@@ -770,6 +844,21 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
               <div className="flex flex-col items-center justify-center py-10 text-slate-500">
                 <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
                 <p className="mt-2 text-xs">Memuat seluruh riwayat laporan sholat...</p>
+              </div>
+            ) : !report ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-center space-y-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Riwayat keseluruhan belum dimuat otomatis untuk menghemat kuota data. Ketuk tombol di bawah untuk melihat ringkasan lengkap, atau langsung unduh PNG keseluruhan.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void loadReport(true)}
+                  disabled={!isOnline || loading}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Muat Riwayat Keseluruhan</span>
+                </button>
               </div>
             ) : (
               <>
@@ -1112,6 +1201,7 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
               </>
             )}
           </section>
+          </PullToRefresh>
         </div>
 
         {/* Footer */}
@@ -1161,7 +1251,7 @@ export const SantriFullReportModal: React.FC<SantriFullReportModalProps> = ({
               <button
                 type="button"
                 onClick={() => void handleDownloadOverallPng()}
-                disabled={exportingMode !== null || (loading && !report)}
+                disabled={exportingMode !== null || loading}
                 className="flex-1 sm:flex-none min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 whitespace-nowrap"
               >
                 {exportingMode === 'overall' ? (

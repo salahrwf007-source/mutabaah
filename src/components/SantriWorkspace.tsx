@@ -9,8 +9,6 @@ import {
   History,
   Loader2,
   Lock,
-  LogOut,
-  RefreshCw,
   Settings,
   User,
   WifiOff,
@@ -42,6 +40,7 @@ import type {
 import { BACAAN_MENU_ITEMS, BacaanPlaceholderView, isBacaanKey } from './BacaanPlaceholderView';
 import type { BacaanKey } from './BacaanPlaceholderView';
 import { PWAInstallButton } from './PWAInstallButton';
+import { PullToRefresh } from './PullToRefresh';
 import { QasidahView } from './QasidahView';
 import { ThemeSettingsModal } from './ThemeSettingsModal';
 import { WiridBacaanView } from './WiridBacaanView';
@@ -129,6 +128,7 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
     initialCache?.sholatWindows || DEFAULT_SHOLAT_WINDOWS
   );
   const [historyLoading, setHistoryLoading] = useState(false);
+  const historyFetchedAtRef = React.useRef<number>(0);
 
   const [sholatStatuses, setSholatStatuses] = useState<Partial<Record<SholatKey, SholatStatus>>>(() => {
     const next: Partial<Record<SholatKey, SholatStatus>> = {};
@@ -190,25 +190,36 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
     }
   }, [token, isOnline, user.id, historyLogs]);
 
-  const loadHistory = useCallback(async () => {
-    if (!isOnline) return;
-    setHistoryLoading(true);
-    try {
-      const res = await fetchSantriHistory(token);
-      setHistoryLogs(res.items);
-      writeSantriCache(user.id, {
-        tanggalWib,
-        jamWib,
-        todayLog,
-        historyLogs: res.items,
-        sholatWindows,
-      });
-    } catch {
-      // Ignore transient error
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, [token, isOnline, user.id, tanggalWib, jamWib, todayLog, sholatWindows]);
+  const loadHistory = useCallback(
+    async (force = false) => {
+      if (!isOnline) return;
+      if (
+        !force &&
+        historyFetchedAtRef.current > 0 &&
+        Date.now() - historyFetchedAtRef.current < 2 * 60 * 1000
+      ) {
+        return;
+      }
+      setHistoryLoading(true);
+      try {
+        const res = await fetchSantriHistory(token);
+        historyFetchedAtRef.current = Date.now();
+        setHistoryLogs(res.items);
+        writeSantriCache(user.id, {
+          tanggalWib,
+          jamWib,
+          todayLog,
+          historyLogs: res.items,
+          sholatWindows,
+        });
+      } catch {
+        // Ignore transient error
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [token, isOnline, user.id, tanggalWib, jamWib, todayLog, sholatWindows]
+  );
 
   // Auto-sync today's prayer log & clock whenever online
   useEffect(() => {
@@ -221,9 +232,18 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
 
   useEffect(() => {
     if (section === 'sholat' && activeTab === 'history' && isOnline) {
-      loadHistory();
+      void loadHistory(false);
     }
   }, [section, activeTab, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handlePullRefresh = useCallback(async () => {
+    if (!isOnline) return;
+    if (activeTab === 'history') {
+      await loadHistory(true);
+    } else {
+      await loadToday();
+    }
+  }, [isOnline, activeTab, loadHistory, loadToday]);
 
   const remainingGlobalEditMin = useMemo(() => {
     if (!todayLog) return null;
@@ -275,6 +295,7 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
       const nextWindows = res.sholat_windows || sholatWindows;
       setServerNowMs(new Date(res.server_now_iso).getTime());
       setSholatWindows(nextWindows);
+      historyFetchedAtRef.current = 0;
       hydrateFromLog(res.log);
       writeSantriCache(user.id, {
         tanggalWib,
@@ -384,14 +405,6 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
             >
               <Settings className="h-3.5 w-3.5 text-emerald-600" />
               <span className="hidden sm:inline">Pengaturan</span>
-            </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Keluar</span>
             </button>
           </div>
         </div>
@@ -522,7 +535,8 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
           <BacaanPlaceholderView bacaanKey={section as BacaanKey} />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6 sm:py-7">
+        <PullToRefresh onRefresh={handlePullRefresh} disabled={!isOnline}>
+          <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6 sm:py-7">
           {activeTab === 'today' ? (
             loading ? (
               <div className="flex flex-col items-center justify-center py-20 text-slate-500">
@@ -563,16 +577,6 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                         : 'Waktu pelaporan mengikuti jam server WIB'}
                     </p>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={loadToday}
-                    disabled={!isOnline}
-                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 shrink-0"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    Segarkan
-                  </button>
                 </div>
 
                 {feedback && (
@@ -711,16 +715,9 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                   <h3 className="text-base font-semibold text-slate-900">Riwayat Sholat (14 Hari Terakhir)</h3>
-                  <button
-                    type="button"
-                    disabled={!isOnline}
-                    onClick={loadHistory}
-                    className="text-xs font-medium text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
-                  >
-                    Segarkan
-                  </button>
+                  <span className="text-[11px] text-slate-400">Tarik layar ke bawah</span>
                 </div>
 
                 {historyLoading ? (
@@ -759,7 +756,8 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
               </div>
             </div>
           )}
-        </main>
+          </main>
+        </PullToRefresh>
       )}
 
       {/* Mobile Fixed Bottom Navigation (Only inside Laporan Sholat / Riwayat view) */}
@@ -793,6 +791,7 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
       <ThemeSettingsModal
         isOpen={showThemeSettings}
         onClose={() => setShowThemeSettings(false)}
+        onLogout={onLogout}
       />
     </div>
   );
