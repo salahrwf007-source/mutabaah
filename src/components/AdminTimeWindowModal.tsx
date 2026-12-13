@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, X } from 'lucide-react';
-import { fetchAdminSholatWindows, saveAdminSholatWindows } from '../lib/api';
+import { useMutabaahSync } from '../hooks/useMutabaahSync';
 import { useBackHandler } from '../lib/backNavigation';
 import {
   DEFAULT_SHOLAT_WINDOWS,
@@ -55,13 +55,13 @@ function windowsToDraft(windows: SholatWindowsMap): DraftTimesMap {
 
 export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
   isOpen,
-  token,
   isOnline,
   onClose,
   onSaved,
 }) => {
-  const [draft, setDraft] = useState<DraftTimesMap>(() => windowsToDraft(DEFAULT_SHOLAT_WINDOWS));
-  const [loading, setLoading] = useState(false);
+  const { snapshot, queueSaveSholatWindows } = useMutabaahSync();
+  const [draft, setDraft] = useState<DraftTimesMap>(() => windowsToDraft(snapshot.sholatWindows));
+  const loading = false;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -72,32 +72,8 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
     if (!isOpen) return;
     setError('');
     setSuccess('');
-    if (!isOnline) {
-      setError('Butuh koneksi internet untuk memuat dan menyimpan pengaturan jam laporan.');
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    fetchAdminSholatWindows(token)
-      .then((res) => {
-        if (!cancelled) {
-          setDraft(windowsToDraft(res.sholat_windows));
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Gagal memuat jadwal laporan.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, isOnline, token]);
+    setDraft(windowsToDraft(snapshot.sholatWindows));
+  }, [isOpen, snapshot.sholatWindows]);
 
   if (!isOpen) return null;
 
@@ -124,11 +100,6 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
     setError('');
     setSuccess('');
 
-    if (!isOnline) {
-      setError('Koneksi internet diperlukan untuk menyimpan jadwal.');
-      return;
-    }
-
     const nextWindows: Partial<SholatWindowsMap> = {};
     for (const slot of SHOLAT_LIST) {
       const startMin = parseHHMMToMinutes(draft[slot.key].start);
@@ -148,10 +119,18 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
 
     setSaving(true);
     try {
-      const res = await saveAdminSholatWindows(token, nextWindows as SholatWindowsMap);
-      setDraft(windowsToDraft(res.sholat_windows));
-      setSuccess('Jadwal batas waktu laporan WIB berhasil disimpan.');
-      onSaved?.(res.sholat_windows);
+      const res = await queueSaveSholatWindows(nextWindows as SholatWindowsMap);
+      if (!res.ok) {
+        setError(res.error || 'Gagal menyimpan pengaturan jadwal.');
+        return;
+      }
+      setDraft(windowsToDraft(res.windows));
+      setSuccess(
+        res.queuedOffline
+          ? 'Jadwal disimpan lokal (offline) & akan disinkronkan otomatis saat online.'
+          : 'Jadwal batas waktu laporan WIB berhasil disimpan & dikirim ke perangkat santri.'
+      );
+      onSaved?.(res.windows);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan jadwal.');
     } finally {
@@ -160,8 +139,8 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-safe-modal sm:p-4">
+      <div className="flex max-h-full sm:max-h-[92dvh] w-full max-w-xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
@@ -187,8 +166,9 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 leading-relaxed">
-              Santri baru dapat mengisi laporan setelah <strong className="text-slate-800">Jam Mulai</strong>.
-              Laporan yang dikirim melewati <strong className="text-slate-800">Batas Akhir</strong> tetap masuk, namun otomatis ditandai <strong className="text-amber-800">Terlambat Lapor</strong>.
+              Santri hanya dapat mengirim <strong className="text-slate-800">1 kali laporan</strong> pada rentang{' '}
+              <strong className="text-slate-800">Jam Mulai s.d. Batas Akhir WIB</strong>. Di luar rentang waktu tersebut form laporan terkunci, dan sholat yang melewati Batas Akhir tanpa laporan otomatis tercatat{' '}
+              <strong className="text-red-700">Tidak Melapor</strong>.
             </div>
 
             {error && (
@@ -275,11 +255,11 @@ export const AdminTimeWindowModal: React.FC<AdminTimeWindowModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={loading || saving || !isOnline}
+                disabled={loading || saving}
                 className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
                 {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Simpan Jadwal
+                {isOnline ? 'Simpan Jadwal' : 'Simpan Lokal (Offline)'}
               </button>
             </div>
           </div>

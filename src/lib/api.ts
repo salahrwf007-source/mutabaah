@@ -6,6 +6,8 @@ import type {
   AuthResponse,
   AuthSessionUser,
   DailyLogRow,
+  DeltaSyncAdminResponse,
+  DeltaSyncSantriResponse,
   MonthCalendarDaySummary,
   RegisterAdminResponse,
   SantriAccountRow,
@@ -13,10 +15,16 @@ import type {
   SholatKey,
   SholatStatus,
   SholatWindowsMap,
+  SyncDiagnosticResult,
   UstadzahDailyLogView,
 } from '../types/ibadah';
 
-import { SUPABASE_PROJECT_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase';
+import {
+  SUPABASE_PROJECT_URL,
+  SUPABASE_PUBLISHABLE_KEY,
+  isSupabaseConfigured,
+  supabaseClient,
+} from './supabase';
 
 const ENV_VARS =
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
@@ -155,6 +163,7 @@ export async function fetchSantriToday(token?: string | null): Promise<{
   jam_wib: string;
   wib_minutes?: number;
   server_now_iso: string;
+  admin_id?: string | null;
   sholat_windows?: SholatWindowsMap;
   log: DailyLogRow | null;
 }> {
@@ -167,10 +176,24 @@ export async function fetchSantriHistory(
   return apiRequest('/api/santri/history?limit=14', {}, token);
 }
 
+export async function fetchSantriSyncDelta(
+  token: string | null | undefined,
+  params: { mode?: 'full' | 'delta'; since?: string | null; windowDays?: number; limit?: number }
+): Promise<DeltaSyncSantriResponse> {
+  const qs = new URLSearchParams();
+  qs.set('mode', params.mode || (params.since ? 'delta' : 'full'));
+  if (params.since) qs.set('since', params.since);
+  if (params.windowDays) qs.set('windowDays', String(params.windowDays));
+  if (params.limit) qs.set('limit', String(params.limit));
+  return apiRequest<DeltaSyncSantriResponse>(`/api/santri/sync/delta?${qs.toString()}`, {}, token);
+}
+
 export async function saveSantriDailyLog(
   token: string | null | undefined,
   payload: {
     sholat_statuses: Partial<Record<SholatKey, SholatStatus>>;
+    uuid?: string;
+    client_mutation_id?: string;
   }
 ): Promise<{ log: DailyLogRow; server_now_iso: string; sholat_windows?: SholatWindowsMap }> {
   return apiRequest(
@@ -231,6 +254,18 @@ export async function fetchUstadzahMonthSummary(
     {},
     token
   );
+}
+
+export async function fetchAdminSyncDelta(
+  token: string | null | undefined,
+  params: { mode?: 'full' | 'delta'; since?: string | null; windowDays?: number; limit?: number }
+): Promise<DeltaSyncAdminResponse> {
+  const qs = new URLSearchParams();
+  qs.set('mode', params.mode || (params.since ? 'delta' : 'full'));
+  if (params.since) qs.set('since', params.since);
+  if (params.windowDays) qs.set('windowDays', String(params.windowDays));
+  if (params.limit) qs.set('limit', String(params.limit));
+  return apiRequest<DeltaSyncAdminResponse>(`/api/ustadzah/sync/delta?${qs.toString()}`, {}, token);
 }
 
 export async function fetchAdminSholatWindows(
@@ -331,7 +366,7 @@ export interface CreatedCredential {
 
 export async function createSingleSantri(
   token: string | null | undefined,
-  payload: { nama_lengkap: string; kelas: string; kamar: string; pin: string }
+  payload: { nama_lengkap: string; kelas: string; kamar: string; pin: string; uuid?: string }
 ): Promise<{ santri: SantriAccountRow; credential: CreatedCredential }> {
   return apiRequest(
     '/api/ustadzah/santri',
@@ -358,12 +393,27 @@ export async function toggleSantriActive(
   token: string | null | undefined,
   santriId: string,
   isActive: boolean
-): Promise<{ ok: boolean; is_active: boolean }> {
+): Promise<{ ok: boolean; is_active: boolean; santri?: SantriAccountRow }> {
   return apiRequest(
     `/api/ustadzah/santri/${encodeURIComponent(santriId)}/toggle-active`,
     {
       method: 'PATCH',
       body: JSON.stringify({ is_active: isActive }),
+    },
+    token
+  );
+}
+
+export async function updateSantriPin(
+  token: string | null | undefined,
+  santriId: string,
+  pin: string
+): Promise<{ ok: boolean; santri: SantriAccountRow }> {
+  return apiRequest(
+    `/api/ustadzah/santri/${encodeURIComponent(santriId)}/pin`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ pin }),
     },
     token
   );
@@ -380,6 +430,81 @@ export async function deleteSantriAccount(
     },
     token
   );
+}
+
+export async function runSupabaseConnectionDiagnostic(
+  realtimeConnected: boolean
+): Promise<SyncDiagnosticResult> {
+  const started = Date.now();
+  let apiReachable = false;
+  let tablesReady = false;
+  let supabaseDirectOk = false;
+  let supabaseErrorCode: string | undefined;
+  let supabaseErrorMessage: string | undefined;
+  let rpcDiagnosticOk = false;
+  let rpcMessage: string | undefined;
+
+  try {
+    const status = await fetchServerStatus();
+    apiReachable = true;
+    tablesReady = Boolean(status.supabase_tables_ready);
+  } catch (err) {
+    apiReachable = false;
+    supabaseErrorMessage = err instanceof Error ? err.message : 'Server API tidak terjangkau.';
+  }
+
+  if (isSupabaseConfigured && supabaseClient) {
+    try {
+      // IMPORTANT: Never use { head: true } here so PostgREST error codes like 42501 remain visible
+      const { error } = await supabaseClient.from('daily_logs').select('id').limit(1);
+      if (error) {
+        supabaseDirectOk = false;
+        supabaseErrorCode = error.code || undefined;
+        supabaseErrorMessage = error.message || 'Gagal mengakses tabel daily_logs.';
+      } else {
+        supabaseDirectOk = true;
+      }
+    } catch (err) {
+      supabaseDirectOk = false;
+      supabaseErrorMessage = err instanceof Error ? err.message : 'Koneksi Supabase gagal.';
+    }
+
+    try {
+      const { data: rpcData, error: rpcErr } = await supabaseClient.rpc(
+        'mutabaah_connection_diagnostic'
+      );
+      if (rpcErr) {
+        rpcDiagnosticOk = false;
+        rpcMessage = rpcErr.code
+          ? `[${rpcErr.code}] ${rpcErr.message}`
+          : rpcErr.message || 'RPC diagnostik belum terpasang.';
+      } else {
+        rpcDiagnosticOk = true;
+        const parsed = rpcData as { server_time?: string; role?: string } | null;
+        rpcMessage = parsed?.role
+          ? `RPC aktif (role: ${parsed.role})`
+          : 'RPC diagnostik aktif.';
+      }
+    } catch (err) {
+      rpcDiagnosticOk = false;
+      rpcMessage = err instanceof Error ? err.message : 'RPC gagal dijalankan.';
+    }
+  } else {
+    rpcMessage = 'Supabase client belum dikonfigurasi.';
+  }
+
+  return {
+    checkedAt: new Date().toISOString(),
+    latencyMs: Math.max(1, Date.now() - started),
+    apiReachable,
+    tablesReady,
+    supabaseDirectOk,
+    supabaseErrorCode,
+    supabaseErrorMessage,
+    rpcDiagnosticOk,
+    rpcMessage,
+    realtimeConnected,
+  };
 }
 
 export function purgeAdminReportCaches(adminUserId?: string, removedSantriId?: string): void {

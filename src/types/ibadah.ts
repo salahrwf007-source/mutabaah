@@ -47,6 +47,84 @@ export function parseHHMMToMinutes(hhmm: string): number | null {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
+export type SlotWindowState =
+  | 'reported'
+  | 'before_start'
+  | 'open'
+  | 'missed_punished';
+
+export function getWibDateFromMs(ms: number): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(ms));
+  } catch {
+    return new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
+  }
+}
+
+export function getWibMinutesFromMs(ms: number): number {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    const parts = fmt.formatToParts(new Date(ms));
+    const hStr = parts.find((p) => p.type === 'hour')?.value || '0';
+    const mStr = parts.find((p) => p.type === 'minute')?.value || '0';
+    const hour = Number(hStr === '24' ? '0' : hStr);
+    return hour * 60 + Number(mStr);
+  } catch {
+    return 12 * 60;
+  }
+}
+
+export function getSlotWindowState(params: {
+  slotKey: SholatKey;
+  tanggal: string;
+  todayWib: string;
+  currentWibMinutes: number;
+  windows?: SholatWindowsMap | null;
+  entry?: SholatSlotEntry | null;
+}): SlotWindowState {
+  const { slotKey, tanggal, todayWib, currentWibMinutes, windows, entry } = params;
+  if (entry) return 'reported';
+  if (!tanggal || !todayWib) return 'before_start';
+  if (tanggal > todayWib) return 'before_start';
+  if (tanggal < todayWib) return 'missed_punished';
+
+  const win = windows?.[slotKey] || DEFAULT_SHOLAT_WINDOWS[slotKey];
+  if (currentWibMinutes < win.startMinutes) return 'before_start';
+  if (currentWibMinutes > win.endMinutes) return 'missed_punished';
+  return 'open';
+}
+
+export function getMissedPunishedSlots(params: {
+  tanggal: string;
+  todayWib: string;
+  currentWibMinutes: number;
+  windows?: SholatWindowsMap | null;
+  sholatData?: SholatDataMap | null;
+}) {
+  const { tanggal, todayWib, currentWibMinutes, windows, sholatData } = params;
+  return SHOLAT_LIST.filter(
+    (slot) =>
+      getSlotWindowState({
+        slotKey: slot.key,
+        tanggal,
+        todayWib,
+        currentWibMinutes,
+        windows,
+        entry: sholatData?.[slot.key] || null,
+      }) === 'missed_punished'
+  );
+}
+
 export interface MonthCalendarDaySummary {
   tanggal: string;
   sudahLaporCount: number;
@@ -57,6 +135,7 @@ export interface MonthCalendarDaySummary {
 export interface SantriAccountRow {
   id: string;
   admin_id?: string;
+  uuid?: string;
   nama_lengkap: string;
   kelas: string;
   kamar: string;
@@ -65,10 +144,13 @@ export interface SantriAccountRow {
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface DailyLogRow {
   id: string;
+  admin_id?: string;
+  uuid?: string;
   santri_id: string;
   tanggal: string;
   sholat_data: SholatDataMap;
@@ -97,6 +179,7 @@ export interface AuditHistoryItem {
 export interface AuthSessionUser {
   role: 'ustadzah' | 'santri';
   id: string;
+  admin_id?: string;
   nama: string;
   email?: string;
   kelas?: string;
@@ -108,6 +191,7 @@ export interface AuthResponse {
   token: string;
   user: AuthSessionUser;
   mode: 'demo' | 'supabase';
+  supabase_access_token?: string;
 }
 
 export type RegisterAdminResponse =
@@ -125,6 +209,101 @@ export interface ServerClockInfo {
   mode: 'demo' | 'supabase';
   supabase_tables_ready?: boolean;
   reg_code_configured: boolean;
+}
+
+export type OutboxEntity = 'daily_log' | 'santri_account' | 'sholat_windows';
+export type OutboxOperation = 'INSERT' | 'UPDATE' | 'DELETE';
+export type OutboxSyncStatus = 'PENDING' | 'SYNCING' | 'SYNCED' | 'FAILED';
+
+export interface OutboxItem {
+  uuid: string;
+  entity: OutboxEntity;
+  operation: OutboxOperation;
+  entityId: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  syncStatus: OutboxSyncStatus;
+  attempts: number;
+  lastError?: string;
+  summaryLabel?: string;
+}
+
+export interface DeltaSyncAdminResponse {
+  mode: 'full' | 'delta';
+  server_now_iso: string;
+  tanggal_wib_hari_ini: string;
+  delta_cursor: string;
+  santri_items: SantriAccountRow[];
+  log_items: DailyLogRow[];
+  sholat_windows?: SholatWindowsMap;
+  sholat_windows_updated_at?: string | null;
+  active_santri_ids?: string[];
+  all_santri_ids?: string[];
+}
+
+export interface DeltaSyncSantriResponse {
+  mode: 'full' | 'delta';
+  server_now_iso: string;
+  tanggal_wib_hari_ini: string;
+  jam_wib: string;
+  wib_minutes: number;
+  delta_cursor: string;
+  admin_id: string | null;
+  santri: SantriAccountRow | null;
+  log_items: DailyLogRow[];
+  sholat_windows?: SholatWindowsMap;
+  sholat_windows_updated_at?: string | null;
+}
+
+export interface RealtimeMeshEvent {
+  originDeviceId: string;
+  tenantId: string;
+  entity: OutboxEntity;
+  operation: OutboxOperation;
+  entityId: string;
+  updatedAt: string;
+  dailyLog?: DailyLogRow;
+  santriAccount?: SantriAccountRow;
+  sholatWindows?: SholatWindowsMap;
+}
+
+export interface SyncDiagnosticResult {
+  checkedAt: string;
+  latencyMs: number;
+  apiReachable: boolean;
+  tablesReady: boolean;
+  supabaseDirectOk: boolean;
+  supabaseErrorCode?: string;
+  supabaseErrorMessage?: string;
+  rpcDiagnosticOk: boolean;
+  rpcMessage?: string;
+  realtimeConnected: boolean;
+}
+
+export interface SyncEngineSnapshot {
+  initialized: boolean;
+  tenantId: string;
+  role: 'ustadzah' | 'santri';
+  userId: string;
+  isOnline: boolean;
+  isRealtimeConnected: boolean;
+  realtimeStatus: 'CONNECTED' | 'CONNECTING' | 'DISCONNECTED';
+  isSyncing: boolean;
+  isFlushing: boolean;
+  lastSyncedAt: string | null;
+  lastFullPullAt: string | null;
+  deltaCursor: string | null;
+  lastError: string | null;
+  tanggalWib: string;
+  jamWib: string;
+  serverOffsetMs: number;
+  sholatWindows: SholatWindowsMap;
+  santriList: SantriAccountRow[];
+  logsByKey: Record<string, DailyLogRow>;
+  outbox: OutboxItem[];
+  pendingOutboxCount: number;
+  failedOutboxCount: number;
 }
 
 export const SHOLAT_LIST: {

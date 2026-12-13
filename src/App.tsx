@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SantriWorkspace } from './components/SantriWorkspace';
 import { UstadzahDashboard } from './components/UstadzahDashboard';
+import { MutabaahSyncProvider } from './hooks/useMutabaahSync';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
   ApiError,
@@ -21,6 +22,46 @@ import type { AuthResponse, AuthSessionUser, ServerClockInfo } from './types/iba
 
 const SESSION_PROFILE_KEY = 'mutabaah_session_profile_v1';
 const SESSION_TOKEN_KEY = 'mutabaah_session_token_v1';
+const SUPABASE_ACCESS_TOKEN_KEY = 'mutabaah_supabase_access_token_v1';
+
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="relative z-10 min-h-dvh flex items-center justify-center p-safe-modal bg-slate-50 text-slate-900">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-lg space-y-3">
+            <h2 className="text-base font-bold text-slate-900">Terjadi Gangguan Tampilan</h2>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Tampilan mengalami kendala sementara. Ketuk tombol di bawah untuk memulihkan halaman.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false });
+              }}
+              className="w-full min-h-[44px] rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              Pulihkan Tampilan
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function readCachedUserProfile(): AuthSessionUser | null {
   try {
@@ -48,21 +89,21 @@ function writeCachedUserProfile(profile: AuthSessionUser | null) {
   }
 }
 
-function readCachedToken(): string | null {
+function readCachedToken(key = SESSION_TOKEN_KEY): string | null {
   try {
-    const t = window.localStorage.getItem(SESSION_TOKEN_KEY);
+    const t = window.localStorage.getItem(key);
     return t && t.includes('.') ? t : null;
   } catch {
     return null;
   }
 }
 
-function writeCachedToken(token: string | null) {
+function writeCachedToken(token: string | null, key = SESSION_TOKEN_KEY) {
   try {
     if (!token) {
-      window.localStorage.removeItem(SESSION_TOKEN_KEY);
+      window.localStorage.removeItem(key);
     } else {
-      window.localStorage.setItem(SESSION_TOKEN_KEY, token);
+      window.localStorage.setItem(key, token);
     }
   } catch {
     // Ignore storage errors
@@ -72,6 +113,9 @@ function writeCachedToken(token: string | null) {
 export default function App() {
   const isOnline = useOnlineStatus();
   const [token, setToken] = useState<string | null>(() => readCachedToken());
+  const [supabaseAccessToken, setSupabaseAccessToken] = useState<string | null>(() =>
+    readCachedToken(SUPABASE_ACCESS_TOKEN_KEY)
+  );
   const [user, setUser] = useState<AuthSessionUser | null>(() => readCachedUserProfile());
   const [serverInfo, setServerInfo] = useState<ServerClockInfo | null>(null);
 
@@ -99,8 +143,10 @@ export default function App() {
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setToken(null);
+        setSupabaseAccessToken(null);
         setUser(null);
         writeCachedToken(null);
+        writeCachedToken(null, SUPABASE_ACCESS_TOKEN_KEY);
         writeCachedUserProfile(null);
       }
       // On transient network/offline error, keep cached profile so offline reading works
@@ -119,13 +165,22 @@ export default function App() {
     setUser(auth.user);
     writeCachedToken(auth.token);
     writeCachedUserProfile(auth.user);
+    if (auth.supabase_access_token) {
+      setSupabaseAccessToken(auth.supabase_access_token);
+      writeCachedToken(auth.supabase_access_token, SUPABASE_ACCESS_TOKEN_KEY);
+    } else if (auth.user.role === 'santri') {
+      setSupabaseAccessToken(null);
+      writeCachedToken(null, SUPABASE_ACCESS_TOKEN_KEY);
+    }
   };
 
   const handleLogout = () => {
     const currentToken = token;
     setToken(null);
+    setSupabaseAccessToken(null);
     setUser(null);
     writeCachedToken(null);
+    writeCachedToken(null, SUPABASE_ACCESS_TOKEN_KEY);
     writeCachedUserProfile(null);
     logoutSession(currentToken);
   };
@@ -133,27 +188,38 @@ export default function App() {
   return (
     <ThemeProvider>
       <AppThemeBackdrop />
-      {!user ? (
-        <AuthScreen
-          serverInfo={serverInfo}
-          onAuthenticated={handleAuthenticated}
-          onRefreshServerInfo={loadServerInfo}
-        />
-      ) : user.role === 'santri' ? (
-        <SantriWorkspace
-          token={token}
-          user={user}
-          onLogout={handleLogout}
-        />
-      ) : (
-        <UstadzahDashboard
-          token={token}
-          user={user}
-          initialTanggalWib={serverInfo?.tanggal_wib || new Date().toISOString().slice(0, 10)}
-          serverInfo={serverInfo}
-          onLogout={handleLogout}
-        />
-      )}
+      <AppErrorBoundary>
+        {!user ? (
+          <AuthScreen
+            serverInfo={serverInfo}
+            onAuthenticated={handleAuthenticated}
+            onRefreshServerInfo={loadServerInfo}
+          />
+        ) : (
+          <MutabaahSyncProvider
+            token={token}
+            supabaseAccessToken={supabaseAccessToken}
+            user={user}
+            initialTanggalWib={serverInfo?.tanggal_wib}
+          >
+            {user.role === 'santri' ? (
+              <SantriWorkspace
+                token={token}
+                user={user}
+                onLogout={handleLogout}
+              />
+            ) : (
+              <UstadzahDashboard
+                token={token}
+                user={user}
+                initialTanggalWib={serverInfo?.tanggal_wib || new Date().toISOString().slice(0, 10)}
+                serverInfo={serverInfo}
+                onLogout={handleLogout}
+              />
+            )}
+          </MutabaahSyncProvider>
+        )}
+      </AppErrorBoundary>
 
       <OfflineIndicator />
       <BackExitPromptToast />

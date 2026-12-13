@@ -92,12 +92,12 @@ export const ThemeSettingsModal: React.FC<ThemeSettingsModalProps> = ({
 
   return (
     <div
-      className="app-shell fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4"
+      className="app-shell fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-safe-modal sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="theme-settings-title"
     >
-      <div className="theme-modal-surface flex max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+      <div className="theme-modal-surface flex max-h-full sm:max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 shrink-0">
           <div className="flex items-center gap-2.5">

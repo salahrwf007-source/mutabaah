@@ -6,6 +6,7 @@ import {
   Settings,
   UserPlus,
 } from 'lucide-react';
+import { useMutabaahSync } from '../hooks/useMutabaahSync';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useBackHandler } from '../lib/backNavigation';
 import { MenuCardIllustration } from '../lib/menuCardIllustrations';
@@ -16,6 +17,7 @@ import { AdminTimeWindowModal } from './AdminTimeWindowModal';
 import { BACAAN_MENU_ITEMS, BacaanPlaceholderView, isBacaanKey } from './BacaanPlaceholderView';
 import type { BacaanKey } from './BacaanPlaceholderView';
 import { PWAInstallButton } from './PWAInstallButton';
+import { PullToRefresh } from './PullToRefresh';
 import { QasidahView } from './QasidahView';
 import { SantriManagementView } from './SantriManagementView';
 import { ThemeSettingsModal } from './ThemeSettingsModal';
@@ -73,6 +75,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
   onLogout,
 }) => {
   const isOnline = useOnlineStatus();
+  const { syncNow } = useMutabaahSync();
   const { theme } = useAppTheme();
   const isDark = theme.mode === 'dark';
   const [navTab, setNavTab] = useState<AdminSection>('home');
@@ -82,12 +85,17 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
 
   useBackHandler(navTab !== 'home', () => setNavTab('home'));
 
+  const handleHomePullRefresh = async () => {
+    if (!isOnline) return;
+    await syncNow({ bypassCooldown: true, manual: true });
+  };
+
   const isPlaceholder = isBacaanKey(navTab);
 
   return (
-    <div className="app-shell relative z-10 min-h-dvh flex flex-col bg-transparent">
+    <div className="app-shell relative z-10 min-h-dvh flex flex-col bg-transparent pb-safe">
       {/* 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md no-print">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md pt-safe no-print">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
@@ -145,7 +153,8 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
       </header>
 
       {navTab === 'home' ? (
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-3.5 py-3 sm:px-6 sm:py-6">
+        <PullToRefresh onRefresh={handleHomePullRefresh} disabled={!isOnline} className="flex-1 flex flex-col">
+          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-3.5 py-3 sm:px-6 sm:py-6">
           <div className="mb-2.5 sm:mb-5 flex items-baseline justify-between gap-2 shrink-0">
             <div>
               <h1 className="text-base sm:text-xl font-bold text-slate-900">Portal Admin</h1>
@@ -221,7 +230,8 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
               );
             })}
           </section>
-        </main>
+          </main>
+        </PullToRefresh>
       ) : (
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 space-y-6">
           {navTab === 'yasin' ? (

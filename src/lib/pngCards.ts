@@ -1,8 +1,14 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { SHOLAT_LIST } from '../types/ibadah';
-import type { DailyLogRow } from '../types/ibadah';
+import {
+  SHOLAT_LIST,
+  getMissedPunishedSlots,
+  getSlotWindowState,
+  getWibDateFromMs,
+  getWibMinutesFromMs,
+} from '../types/ibadah';
+import type { DailyLogRow, SholatWindowsMap } from '../types/ibadah';
 import { formatWibDate } from './api';
 import type { CreatedCredential } from './api';
 
@@ -363,6 +369,9 @@ export interface SantriFullReportPngInput {
   printedAtLabel: string;
   focusDate: string;
   focusedLog?: DailyLogRow | null;
+  sholatWindows?: SholatWindowsMap | null;
+  todayWib?: string;
+  currentWibMinutes?: number;
 }
 
 export function downloadSantriFullReportCardPng({
@@ -370,8 +379,15 @@ export function downloadSantriFullReportCardPng({
   printedAtLabel,
   focusDate,
   focusedLog,
+  sholatWindows,
+  todayWib,
+  currentWibMinutes,
 }: SantriFullReportPngInput): PngDownloadResult {
-  const activeDate = focusDate || focusedLog?.tanggal || '';
+  const nowMs = Date.now();
+  const resolvedTodayWib = todayWib || getWibDateFromMs(nowMs);
+  const resolvedWibMinutes =
+    typeof currentWibMinutes === 'number' ? currentWibMinutes : getWibMinutesFromMs(nowMs);
+  const activeDate = focusDate || focusedLog?.tanggal || resolvedTodayWib;
   const filename = `laporan-sholat-${slugifyFilename(santri.nama_lengkap)}-${activeDate || 'harian'}.png`;
 
   const entries = focusedLog ? Object.values(focusedLog.sholat_data || {}) : [];
@@ -379,6 +395,13 @@ export function downloadSantriFullReportCardPng({
   const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
   const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
   const lateCount = entries.filter((e) => e?.is_late_report).length;
+  const missedCount = getMissedPunishedSlots({
+    tanggal: activeDate,
+    todayWib: resolvedTodayWib,
+    currentWibMinutes: resolvedWibMinutes,
+    windows: sholatWindows,
+    sholatData: focusedLog?.sholat_data,
+  }).length;
 
   const width = 680;
   const pad = 20;
@@ -463,15 +486,34 @@ export function downloadSantriFullReportCardPng({
   ctx.fillStyle = '#0F172A';
   ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    focusedLog ? `${filledCount} / ${SHOLAT_LIST.length} Waktu Sholat` : 'Belum Ada Laporan',
+    focusedLog
+      ? `${filledCount} / ${SHOLAT_LIST.length} Waktu Sholat`
+      : missedCount > 0
+        ? `${missedCount} Tidak Melapor`
+        : 'Belum Ada Laporan',
     innerX + 14,
     y + 24
   );
 
   const summaryRight = focusedLog
-    ? `${jamaahCount} Jamaah · ${munfaridCount} Tidak Jamaah${lateCount > 0 ? ` · ${lateCount} Telat` : ''}`
-    : '0 / 7 Melapor';
-  ctx.fillStyle = focusedLog ? (lateCount > 0 ? '#B45309' : '#047857') : '#64748B';
+    ? `${jamaahCount} Jamaah · ${munfaridCount} Munfarid${
+        missedCount > 0
+          ? ` · ${missedCount} Tidak Melapor`
+          : lateCount > 0
+            ? ` · ${lateCount} Telat`
+            : ''
+      }`
+    : missedCount > 0
+      ? `${missedCount} Waktu Tidak Melapor`
+      : '0 / 7 Melapor';
+  ctx.fillStyle =
+    missedCount > 0
+      ? '#DC2626'
+      : focusedLog
+        ? lateCount > 0
+          ? '#B45309'
+          : '#047857'
+        : '#64748B';
   ctx.font = '600 12px system-ui, -apple-system, sans-serif';
   const srW = ctx.measureText(summaryRight).width;
   ctx.fillText(summaryRight, innerX + innerW - 14 - srW, y + 24);
@@ -528,11 +570,11 @@ export function downloadSantriFullReportCardPng({
     ctx.font = '700 13.5px system-ui, -apple-system, sans-serif';
     ctx.fillText(slot.label, innerX + 18, ry + 27);
 
-    // Column 2: Jamaah / Tidak Jamaah (Munfarid) / -
+    // Column 2: Jamaah / Munfarid / -
     if (entry) {
       const isJamaah = entry.status === 'Jamaah';
-      const pelText = isJamaah ? 'Jamaah' : 'Tidak Jamaah';
-      const pillW = isJamaah ? 76 : 108;
+      const pelText = isJamaah ? 'Jamaah' : 'Munfarid';
+      const pillW = isJamaah ? 76 : 86;
       const pillH = 26;
       const pillY = ry + (rowH - pillH) / 2;
 
@@ -548,22 +590,39 @@ export function downloadSantriFullReportCardPng({
       const pelW = ctx.measureText(pelText).width;
       ctx.fillText(pelText, colPelaksanaanX + (pillW - pelW) / 2, ry + 26);
 
-      // Column 3: Tepat Waktu / Terlambat
-      const ketText = entry.is_late_report ? 'Terlambat' : 'Tepat Waktu';
+      // Column 3: Tepat Waktu / Telat
+      const ketText = entry.is_late_report ? 'Telat' : 'Tepat Waktu';
       ctx.fillStyle = entry.is_late_report ? '#B45309' : '#059669';
       ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
       const ketW = ctx.measureText(ketText).width;
       ctx.fillText(ketText, colStatusRightX - ketW, ry + 27);
     } else {
+      const slotState = getSlotWindowState({
+        slotKey: slot.key,
+        tanggal: activeDate,
+        todayWib: resolvedTodayWib,
+        currentWibMinutes: resolvedWibMinutes,
+        windows: sholatWindows,
+        entry: null,
+      });
+
       ctx.fillStyle = '#94A3B8';
       ctx.font = '600 13px system-ui, -apple-system, sans-serif';
       ctx.fillText('-', colPelaksanaanX + 8, ry + 27);
 
-      const emptyText = 'Tidak Melapor';
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-      const emptyW = ctx.measureText(emptyText).width;
-      ctx.fillText(emptyText, colStatusRightX - emptyW, ry + 27);
+      if (slotState === 'missed_punished') {
+        const missText = 'Tidak Melapor';
+        ctx.fillStyle = '#DC2626';
+        ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
+        const missW = ctx.measureText(missText).width;
+        ctx.fillText(missText, colStatusRightX - missW, ry + 27);
+      } else {
+        const emptyText = slotState === 'open' ? 'Sedang Dibuka' : 'Belum Waktunya';
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+        const emptyW = ctx.measureText(emptyText).width;
+        ctx.fillText(emptyText, colStatusRightX - emptyW, ry + 27);
+      }
     }
   });
 
@@ -587,6 +646,9 @@ export interface SantriOverallReportPngInput {
   periodLabel: string;
   periodSlug?: string;
   printedAtLabel: string;
+  sholatWindows?: SholatWindowsMap | null;
+  todayWib?: string;
+  currentWibMinutes?: number;
 }
 
 export function downloadSantriOverallReportCardPng({
@@ -595,7 +657,14 @@ export function downloadSantriOverallReportCardPng({
   periodLabel,
   periodSlug,
   printedAtLabel,
+  sholatWindows,
+  todayWib,
+  currentWibMinutes,
 }: SantriOverallReportPngInput): PngDownloadResult {
+  const nowMs = Date.now();
+  const resolvedTodayWib = todayWib || getWibDateFromMs(nowMs);
+  const resolvedWibMinutes =
+    typeof currentWibMinutes === 'number' ? currentWibMinutes : getWibMinutesFromMs(nowMs);
   const safePeriod = slugifyFilename(periodSlug || 'semua');
   const filename = `laporan-keseluruhan-${slugifyFilename(santri.nama_lengkap)}-${safePeriod}.png`;
 
@@ -604,21 +673,36 @@ export function downloadSantriOverallReportCardPng({
   let totalMunfarid = 0;
   let totalLate = 0;
   let totalOnTime = 0;
+  let totalMissed = 0;
 
   const perSlotStats = new Map<
     string,
-    { total: number; jamaah: number; munfarid: number; late: number }
+    { total: number; jamaah: number; munfarid: number; onTime: number; late: number; missed: number }
   >();
   for (const s of SHOLAT_LIST) {
-    perSlotStats.set(s.key, { total: 0, jamaah: 0, munfarid: 0, late: 0 });
+    perSlotStats.set(s.key, { total: 0, jamaah: 0, munfarid: 0, onTime: 0, late: 0, missed: 0 });
   }
 
   for (const log of logs) {
     for (const s of SHOLAT_LIST) {
       const entry = log.sholat_data?.[s.key];
-      if (!entry) continue;
-      totalSlotsFilled += 1;
       const st = perSlotStats.get(s.key)!;
+      if (!entry) {
+        const slotState = getSlotWindowState({
+          slotKey: s.key,
+          tanggal: log.tanggal,
+          todayWib: resolvedTodayWib,
+          currentWibMinutes: resolvedWibMinutes,
+          windows: sholatWindows,
+          entry: null,
+        });
+        if (slotState === 'missed_punished') {
+          totalMissed += 1;
+          st.missed += 1;
+        }
+        continue;
+      }
+      totalSlotsFilled += 1;
       st.total += 1;
       if (entry.status === 'Jamaah') {
         totalJamaah += 1;
@@ -632,6 +716,7 @@ export function downloadSantriOverallReportCardPng({
         st.late += 1;
       } else {
         totalOnTime += 1;
+        st.onTime += 1;
       }
     }
   }
@@ -649,7 +734,7 @@ export function downloadSantriOverallReportCardPng({
   const kpiGridH = kpiH * 2 + kpiGap; // 146
   const tableHeaderH = 38;
   const rowH = 42;
-  const tableBodyH = SHOLAT_LIST.length * rowH; // 294
+  const tableBodyH = (SHOLAT_LIST.length + 1) * rowH; // 7 rows + 1 total row
   const footerH = 34;
 
   const height =
@@ -734,21 +819,30 @@ export function downloadSantriOverallReportCardPng({
       valColor: '#0F172A',
     },
     {
-      label: 'JAMAAH / TIDAK JAMAAH',
-      value: `${totalJamaah} Jamaah · ${totalMunfarid} Tidak`,
+      label: 'JAMAAH / MUNFARID',
+      value: `${totalJamaah} Jamaah · ${totalMunfarid} Munfarid`,
       sub: `${jamaahPct}% dilaksanakan berjamaah`,
       bg: '#ECFDF5',
       border: '#A7F3D0',
       valColor: '#047857',
     },
-    {
-      label: 'KETEPATAN WAKTU',
-      value: `${totalOnTime} Tepat Waktu`,
-      sub: `${totalLate} terlambat lapor`,
-      bg: totalLate > 0 ? '#FFFBEB' : '#F8FAFC',
-      border: totalLate > 0 ? '#FDE68A' : '#E2E8F0',
-      valColor: totalLate > 0 ? '#B45309' : '#047857',
-    },
+    totalMissed > 0
+      ? {
+          label: 'KEHADIRAN & KETEPATAN',
+          value: `${totalMissed} Tidak Melapor`,
+          sub: `${totalOnTime} tepat waktu${totalLate > 0 ? ` · ${totalLate} telat` : ''}`,
+          bg: '#FFF1F2',
+          border: '#FECDD3',
+          valColor: '#BE123C',
+        }
+      : {
+          label: 'KETEPATAN WAKTU',
+          value: `${totalOnTime} Tepat Waktu`,
+          sub: totalLate > 0 ? `${totalLate} telat` : '0 tidak melapor',
+          bg: totalLate > 0 ? '#FFFBEB' : '#F8FAFC',
+          border: totalLate > 0 ? '#FDE68A' : '#E2E8F0',
+          valColor: totalLate > 0 ? '#B45309' : '#047857',
+        },
   ];
 
   kpis.forEach((kpi, idx) => {
@@ -777,7 +871,7 @@ export function downloadSantriOverallReportCardPng({
     ctx.fillText(truncateCanvasText(ctx, kpi.sub, kpiW - 28), kx + 14, ky + 58);
   });
 
-  // 7-Sholat Totals Table
+  // 7-Sholat Totals Table + Total Keseluruhan Row
   y += kpiGridH + 14;
   drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
   ctx.fillStyle = '#FFFFFF';
@@ -793,10 +887,11 @@ export function downloadSantriOverallReportCardPng({
   ctx.fillRect(innerX, y, innerW, tableHeaderH);
   ctx.restore();
 
-  const colJamaahCenterX = innerX + 225;
-  const colTidakCenterX = innerX + 340;
-  const colTelatCenterX = innerX + 455;
-  const colTotalRightX = innerX + innerW - 18;
+  const colJamaahCenterX = innerX + 180;
+  const colMunfaridCenterX = innerX + 270;
+  const colTepatCenterX = innerX + 365;
+  const colMissedCenterX = innerX + 465;
+  const colTelatRightX = innerX + innerW - 16;
 
   const drawCenteredText = (
     text: string,
@@ -808,14 +903,15 @@ export function downloadSantriOverallReportCardPng({
   };
 
   ctx.fillStyle = '#475569';
-  ctx.font = '700 11.5px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Waktu Sholat', innerX + 18, y + 23);
+  ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Waktu Sholat', innerX + 16, y + 23);
   drawCenteredText('Jamaah', colJamaahCenterX, y + 23);
-  drawCenteredText('Tidak Jamaah', colTidakCenterX, y + 23);
-  drawCenteredText('Terlambat', colTelatCenterX, y + 23);
-  const hdrTotal = 'Total';
-  const hdrTotalW = ctx.measureText(hdrTotal).width;
-  ctx.fillText(hdrTotal, colTotalRightX - hdrTotalW, y + 23);
+  drawCenteredText('Munfarid', colMunfaridCenterX, y + 23);
+  drawCenteredText('Tepat Waktu', colTepatCenterX, y + 23);
+  drawCenteredText('Tdk Melapor', colMissedCenterX, y + 23);
+  const hdrTelat = 'Telat';
+  const hdrTelatW = ctx.measureText(hdrTelat).width;
+  ctx.fillText(hdrTelat, colTelatRightX - hdrTelatW, y + 23);
 
   SHOLAT_LIST.forEach((slot, idx) => {
     const ry = y + tableHeaderH + idx * rowH;
@@ -836,30 +932,72 @@ export function downloadSantriOverallReportCardPng({
     // Prayer name
     ctx.fillStyle = '#0F172A';
     ctx.font = '700 13px system-ui, -apple-system, sans-serif';
-    ctx.fillText(slot.label, innerX + 18, ry + 26);
+    ctx.fillText(slot.label, innerX + 16, ry + 26);
 
     // Jamaah count
     ctx.fillStyle = '#047857';
-    ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    drawCenteredText(`${st.jamaah}x`, colJamaahCenterX, ry + 26);
+    ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.jamaah}`, colJamaahCenterX, ry + 26);
 
-    // Tidak Jamaah (Munfarid) count
+    // Munfarid count
     ctx.fillStyle = '#334155';
-    ctx.font = '600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    drawCenteredText(`${st.munfarid}x`, colTidakCenterX, ry + 26);
+    ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.munfarid}`, colMunfaridCenterX, ry + 26);
 
-    // Terlambat count
+    // Tepat Waktu count
+    ctx.fillStyle = '#059669';
+    ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.onTime}`, colTepatCenterX, ry + 26);
+
+    // Tidak Melapor count
+    ctx.fillStyle = st.missed > 0 ? '#DC2626' : '#94A3B8';
+    ctx.font = st.missed > 0 ? '700 12px ui-monospace, SFMono-Regular, Menlo, monospace' : '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.missed}`, colMissedCenterX, ry + 26);
+
+    // Telat count
+    const telatTxt = `${st.late}`;
     ctx.fillStyle = st.late > 0 ? '#B45309' : '#94A3B8';
-    ctx.font = '600 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    drawCenteredText(`${st.late}x`, colTelatCenterX, ry + 26);
-
-    // Total filled out of logs.length
-    const totalTxt = `${st.total} / ${logs.length}`;
-    ctx.fillStyle = '#0F172A';
-    ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    const totalW = ctx.measureText(totalTxt).width;
-    ctx.fillText(totalTxt, colTotalRightX - totalW, ry + 26);
+    ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const telatW = ctx.measureText(telatTxt).width;
+    ctx.fillText(telatTxt, colTelatRightX - telatW, ry + 26);
   });
+
+  // Total Keseluruhan row
+  const totalRy = y + tableHeaderH + SHOLAT_LIST.length * rowH;
+  ctx.save();
+  drawRoundedRect(ctx, innerX, y, innerW, tableHeaderH + tableBodyH, 12);
+  ctx.clip();
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillRect(innerX, totalRy, innerW, rowH);
+  ctx.restore();
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillRect(innerX, totalRy, innerW, 1.5);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Total Keseluruhan', innerX + 16, totalRy + 26);
+
+  ctx.fillStyle = '#047857';
+  ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawCenteredText(`${totalJamaah}`, colJamaahCenterX, totalRy + 26);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawCenteredText(`${totalMunfarid}`, colMunfaridCenterX, totalRy + 26);
+
+  ctx.fillStyle = '#059669';
+  ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawCenteredText(`${totalOnTime}`, colTepatCenterX, totalRy + 26);
+
+  ctx.fillStyle = totalMissed > 0 ? '#DC2626' : '#64748B';
+  ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawCenteredText(`${totalMissed}`, colMissedCenterX, totalRy + 26);
+
+  const totalTelatTxt = `${totalLate}`;
+  ctx.fillStyle = totalLate > 0 ? '#B45309' : '#64748B';
+  ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const totalTelatW = ctx.measureText(totalTelatTxt).width;
+  ctx.fillText(totalTelatTxt, colTelatRightX - totalTelatW, totalRy + 26);
 
   // Footer timestamp
   const footY = y + tableHeaderH + tableBodyH + 22;

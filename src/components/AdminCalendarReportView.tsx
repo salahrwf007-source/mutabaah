@@ -16,23 +16,29 @@ import {
   SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
+import { useMutabaahSync } from '../hooks/useMutabaahSync';
 import {
   downloadCsvFile,
   fetchUstadzahLogs,
   fetchUstadzahMonthSummary,
   formatWibDate,
   formatWibTime,
-  pruneAdminReportCachesByActiveSantri,
 } from '../lib/api';
 import type {
   UstadzahLogsResponse,
   UstadzahMonthSummaryResponse,
 } from '../lib/api';
 import { useBackHandler } from '../lib/backNavigation';
-import { SHOLAT_LIST } from '../types/ibadah';
+import {
+  SHOLAT_LIST,
+  getMissedPunishedSlots,
+  getSlotWindowState,
+  getWibMinutesFromMs,
+} from '../types/ibadah';
 import type {
   DailyLogRow,
   MonthCalendarDaySummary,
+  UstadzahDailyLogView,
 } from '../types/ibadah';
 import { PullToRefresh } from './PullToRefresh';
 import { SantriFullReportModal } from './SantriFullReportModal';
@@ -62,8 +68,8 @@ const MONTH_NAMES_ID = [
   'Desember',
 ];
 
-const CACHE_TTL_TODAY_MS = 2 * 60 * 1000;
 const CACHE_TTL_HISTORY_MS = 10 * 60 * 1000;
+const ACTIVE_WINDOW_DAYS = 45;
 
 function isCacheFresh(syncedAt: string | undefined, ttlMs: number): boolean {
   if (!syncedAt) return false;
@@ -71,6 +77,16 @@ function isCacheFresh(syncedAt: string | undefined, ttlMs: number): boolean {
   if (Number.isNaN(ts)) return false;
   const age = Date.now() - ts;
   return age >= 0 && age < ttlMs;
+}
+
+function shiftDateStr(baseTanggal: string, deltaDays: number): string {
+  try {
+    const dt = new Date(`${baseTanggal}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  } catch {
+    return baseTanggal;
+  }
 }
 
 function parseYearMonth(dateStr: string): { year: number; month: number } {
@@ -114,8 +130,26 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
   onOpenTimeSettings,
   onOpenSantriManagement,
 }) => {
-  const [tanggal, setTanggal] = useState(initialTanggalWib);
-  const initialYM = useMemo(() => parseYearMonth(initialTanggalWib), [initialTanggalWib]);
+  const { snapshot, syncNow, getServerNowMs } = useMutabaahSync();
+  const [clockTickMs, setClockTickMs] = useState<number>(() => getServerNowMs());
+
+  useEffect(() => {
+    setClockTickMs(getServerNowMs());
+    const id = window.setInterval(() => {
+      setClockTickMs(getServerNowMs());
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [getServerNowMs, snapshot.serverOffsetMs]);
+
+  const serverWibMinutes = useMemo(() => getWibMinutesFromMs(clockTickMs), [clockTickMs]);
+  const todayWib = snapshot.tanggalWib || initialTanggalWib;
+  const activeWindowStart = useMemo(
+    () => shiftDateStr(todayWib, -(ACTIVE_WINDOW_DAYS - 1)),
+    [todayWib]
+  );
+
+  const [tanggal, setTanggal] = useState(todayWib);
+  const initialYM = useMemo(() => parseYearMonth(todayWib), [todayWib]);
   const [viewYear, setViewYear] = useState(initialYM.year);
   const [viewMonth, setViewMonth] = useState(initialYM.month);
 
@@ -134,16 +168,22 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
 
   useBackHandler(isExpanded, () => setIsExpanded(false));
 
-  const [monthData, setMonthData] = useState<UstadzahMonthSummaryResponse | null>(null);
+  // Archive-only state (for dates older than 45-day active window)
+  const [archiveMonthData, setArchiveMonthData] = useState<UstadzahMonthSummaryResponse | null>(null);
   const [monthLoading, setMonthLoading] = useState(false);
 
-  const [data, setData] = useState<UstadzahLogsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [archiveDayData, setArchiveDayData] = useState<UstadzahLogsResponse | null>(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
   const [error, setError] = useState('');
 
   // Horizontal swipe gesture tracking for the top calendar panel
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const fullscreenListRef = useRef<HTMLDivElement | null>(null);
+
+  const isDateInActiveWindow = tanggal >= activeWindowStart;
+  const viewMonthPrefix = `${viewYear}-${String(viewMonth).padStart(2, '0')}`;
+  const viewMonthStartDate = `${viewMonthPrefix}-01`;
+  const monthNeedsArchiveFetch = viewMonthStartDate < activeWindowStart;
 
   const cacheKey = `mutabaah_admin_logs_${userId}_${tanggal}`;
   const monthCacheKey = `mutabaah_admin_month_${userId}_${viewYear}_${viewMonth}`;
@@ -182,29 +222,30 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
     }
   }, [monthCacheKey]);
 
-  const loadMonthSummary = useCallback(
+  const loadArchiveMonthSummary = useCallback(
     async (force = false) => {
+      if (!monthNeedsArchiveFetch) {
+        setArchiveMonthData(null);
+        return;
+      }
       const cached = readCachedMonth();
       if (!navigator.onLine) {
-        if (cached) setMonthData(cached.data);
+        if (cached) setArchiveMonthData(cached.data);
         return;
       }
 
-      const isCurrentMonth =
-        viewYear === initialYM.year && viewMonth === initialYM.month;
-      const ttl = isCurrentMonth ? CACHE_TTL_TODAY_MS : CACHE_TTL_HISTORY_MS;
-      if (!force && cached && isCacheFresh(cached.syncedAt, ttl)) {
-        setMonthData(cached.data);
+      if (!force && cached && isCacheFresh(cached.syncedAt, CACHE_TTL_HISTORY_MS)) {
+        setArchiveMonthData(cached.data);
         return;
       }
 
       if (cached) {
-        setMonthData(cached.data);
+        setArchiveMonthData(cached.data);
       }
       setMonthLoading(true);
       try {
         const res = await fetchUstadzahMonthSummary(token, viewYear, viewMonth);
-        setMonthData(res);
+        setArchiveMonthData(res);
         try {
           localStorage.setItem(
             monthCacheKey,
@@ -214,42 +255,47 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
           // Ignore storage quota errors
         }
       } catch {
-        if (cached) setMonthData(cached.data);
+        if (cached) setArchiveMonthData(cached.data);
       } finally {
         setMonthLoading(false);
       }
     },
-    [token, viewYear, viewMonth, initialYM.year, initialYM.month, monthCacheKey, readCachedMonth]
+    [monthNeedsArchiveFetch, token, viewYear, viewMonth, monthCacheKey, readCachedMonth]
   );
 
-  const loadLogs = useCallback(
+  const loadArchiveLogs = useCallback(
     async (silent = false, force = false) => {
-      const cached = readCachedSnapshot();
-
-      if (!navigator.onLine) {
-        if (cached) {
-          setData(cached.data);
-        } else {
-          setData((prev) => (prev && prev.tanggal !== tanggal ? null : prev));
-        }
-        setLoading(false);
+      if (isDateInActiveWindow) {
+        setArchiveDayData(null);
+        setArchiveLoading(false);
         setError('');
         return;
       }
 
-      const ttl = tanggal >= initialTanggalWib ? CACHE_TTL_TODAY_MS : CACHE_TTL_HISTORY_MS;
-      if (!force && cached && isCacheFresh(cached.syncedAt, ttl)) {
-        setData(cached.data);
-        setLoading(false);
+      const cached = readCachedSnapshot();
+      if (!navigator.onLine) {
+        if (cached) {
+          setArchiveDayData(cached.data);
+        } else {
+          setArchiveDayData((prev) => (prev && prev.tanggal !== tanggal ? null : prev));
+        }
+        setArchiveLoading(false);
+        setError('');
+        return;
+      }
+
+      if (!force && cached && isCacheFresh(cached.syncedAt, CACHE_TTL_HISTORY_MS)) {
+        setArchiveDayData(cached.data);
+        setArchiveLoading(false);
         setError('');
         return;
       }
 
       if (cached) {
-        setData(cached.data);
-        setLoading(false);
+        setArchiveDayData(cached.data);
+        setArchiveLoading(false);
       } else if (!silent) {
-        setLoading(true);
+        setArchiveLoading(true);
       }
       setError('');
 
@@ -265,58 +311,121 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
         if (!res || !Array.isArray(res.items)) {
           throw new Error('Format data rekap sholat tidak valid.');
         }
-        const nowIso = new Date().toISOString();
-        setData(res);
-
+        setArchiveDayData(res);
         try {
-          localStorage.setItem(cacheKey, JSON.stringify({ data: res, syncedAt: nowIso }));
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ data: res, syncedAt: new Date().toISOString() })
+          );
         } catch {
           // Ignore storage quota errors
         }
-        const activeSantriIds = new Set(res.items.map((item) => item.santri_id));
-        pruneAdminReportCachesByActiveSantri(userId, activeSantriIds, monthCacheKey);
       } catch (err) {
         if (cached) {
-          setData(cached.data);
+          setArchiveDayData(cached.data);
         } else if (!silent) {
-          setError(err instanceof Error ? err.message : 'Gagal memuat rekap sholat.');
+          setError(err instanceof Error ? err.message : 'Gagal memuat rekap arsip.');
         }
       } finally {
-        setLoading(false);
+        setArchiveLoading(false);
       }
     },
-    [token, userId, tanggal, initialTanggalWib, cacheKey, monthCacheKey, readCachedSnapshot]
+    [isDateInActiveWindow, token, tanggal, cacheKey, readCachedSnapshot]
   );
 
-  // Hydrate cached snapshot immediately on date change so UI switches instantly
+  // On-demand fetch ONLY when viewed month has days older than 45-day active window
   useEffect(() => {
-    const cached = readCachedSnapshot();
-    if (cached) {
-      setData(cached.data);
-    } else {
-      setData((prev) => (prev && prev.tanggal !== tanggal ? null : prev));
-    }
-  }, [tanggal, readCachedSnapshot]);
+    void loadArchiveMonthSummary(false);
+  }, [viewYear, viewMonth, isOnline, monthNeedsArchiveFetch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Load month summary when viewed month changes or comes online (respects TTL cache)
+  // On-demand fetch ONLY when selected date is older than 45-day active window
   useEffect(() => {
-    void loadMonthSummary(false);
-  }, [viewYear, viewMonth, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Load selected date logs when date changes or comes online (respects TTL cache; no background polling)
-  useEffect(() => {
-    if (!isOnline) {
-      setLoading(false);
+    if (isDateInActiveWindow) {
+      setArchiveDayData(null);
+      setArchiveLoading(false);
+      setError('');
       return;
     }
-
-    void loadLogs(false, false);
-  }, [isOnline, tanggal]); // eslint-disable-line react-hooks/exhaustive-deps
+    const cached = readCachedSnapshot();
+    if (cached) setArchiveDayData(cached.data);
+    if (!isOnline) {
+      setArchiveLoading(false);
+      return;
+    }
+    void loadArchiveLogs(false, false);
+  }, [isOnline, tanggal, isDateInActiveWindow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handlePullRefresh = useCallback(async () => {
     if (!isOnline) return;
-    await Promise.all([loadLogs(true, true), loadMonthSummary(true)]);
-  }, [isOnline, loadLogs, loadMonthSummary]);
+    await syncNow({ bypassCooldown: true, manual: true });
+    if (!isDateInActiveWindow) {
+      await loadArchiveLogs(true, true);
+    }
+    if (monthNeedsArchiveFetch) {
+      await loadArchiveMonthSummary(true);
+    }
+  }, [isOnline, syncNow, isDateInActiveWindow, monthNeedsArchiveFetch, loadArchiveLogs, loadArchiveMonthSummary]);
+
+  // Build active-window daily report instantaneously from synced state (<1ms, zero DB query)
+  const activeDayData = useMemo<UstadzahLogsResponse | null>(() => {
+    if (!isDateInActiveWindow) return null;
+    const activeSantris = snapshot.santriList.filter((s) => s.is_active);
+    const kelasSet = new Set<string>();
+    let sudahLaporCount = 0;
+    let terlambatCount = 0;
+    let anomaliCount = 0;
+
+    const items = activeSantris.map((s) => {
+      if (s.kelas_kamar && s.kelas_kamar !== '-') kelasSet.add(s.kelas_kamar);
+      const rawLog = snapshot.logsByKey[`${s.id}:${tanggal}`] || null;
+      let logView: UstadzahDailyLogView | null = null;
+      if (rawLog) {
+        sudahLaporCount += 1;
+        const flags = Array.isArray(rawLog.anomaly_flags) ? rawLog.anomaly_flags : [];
+        if (flags.some((f) => f.startsWith('Terlambat Lapor'))) terlambatCount += 1;
+        if (flags.some((f) => f.startsWith('Perlu Dicek'))) anomaliCount += 1;
+        logView = {
+          ...rawLog,
+          nama_lengkap: s.nama_lengkap,
+          kelas: s.kelas,
+          kamar: s.kamar,
+          kelas_kamar: s.kelas_kamar,
+        };
+      }
+      return {
+        santri_id: s.id,
+        nama_lengkap: s.nama_lengkap,
+        kelas: s.kelas,
+        kamar: s.kamar,
+        kelas_kamar: s.kelas_kamar,
+        log: logView,
+      };
+    });
+
+    return {
+      tanggal,
+      tanggal_wib_hari_ini: todayWib,
+      summary: {
+        totalSantriAktif: activeSantris.length,
+        sudahLaporCount,
+        terlambatCount,
+        anomaliCount,
+      },
+      kelasOptions: Array.from(kelasSet).sort((a, b) => a.localeCompare(b, 'id')),
+      pagination: {
+        page: 1,
+        pageSize: items.length || 50,
+        total: items.length,
+        totalPages: 1,
+      },
+      items,
+    };
+  }, [isDateInActiveWindow, snapshot.santriList, snapshot.logsByKey, tanggal, todayWib]);
+
+  const data = isDateInActiveWindow ? activeDayData : archiveDayData;
+  const loading = isDateInActiveWindow
+    ? snapshot.isSyncing && snapshot.santriList.length === 0 && !snapshot.lastSyncedAt
+    : archiveLoading;
 
   const handlePrevMonth = () => {
     const prev = shiftMonth(viewYear, viewMonth, -1);
@@ -331,11 +440,10 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
   };
 
   const handleJumpToday = () => {
-    const todayStr = data?.tanggal_wib_hari_ini || monthData?.tanggal_wib_hari_ini || initialTanggalWib;
-    const ym = parseYearMonth(todayStr);
+    const ym = parseYearMonth(todayWib);
     setViewYear(ym.year);
     setViewMonth(ym.month);
-    setTanggal(todayStr);
+    setTanggal(todayWib);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -381,6 +489,19 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
     [data]
   );
 
+  const tidakMelaporCount = useMemo(() => {
+    return allItems.filter(
+      (row) =>
+        getMissedPunishedSlots({
+          tanggal,
+          todayWib,
+          currentWibMinutes: serverWibMinutes,
+          windows: snapshot.sholatWindows,
+          sholatData: row.log?.sholat_data || null,
+        }).length > 0
+    ).length;
+  }, [allItems, tanggal, todayWib, serverWibMinutes, snapshot.sholatWindows]);
+
   const items = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allItems.filter((row) => {
@@ -392,6 +513,17 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
       }
       if (statusFilter === 'sudah_lapor') return Boolean(row.log);
       if (statusFilter === 'belum_lapor') return !row.log;
+      if (statusFilter === 'tidak_melapor') {
+        return (
+          getMissedPunishedSlots({
+            tanggal,
+            todayWib,
+            currentWibMinutes: serverWibMinutes,
+            windows: snapshot.sholatWindows,
+            sholatData: row.log?.sholat_data || null,
+          }).length > 0
+        );
+      }
       if (statusFilter === 'terlambat') {
         return Boolean(row.log?.anomaly_flags?.some((f) => f.startsWith('Terlambat Lapor')));
       }
@@ -403,10 +535,33 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
       }
       return true;
     });
-  }, [allItems, kelasFilter, search, statusFilter]);
+  }, [
+    allItems,
+    kelasFilter,
+    search,
+    statusFilter,
+    tanggal,
+    todayWib,
+    serverWibMinutes,
+    snapshot.sholatWindows,
+  ]);
 
   const handleExportCsv = () => {
     if (!data || items.length === 0) return;
+    const slotValueForCsv = (l: UstadzahDailyLogView | null, key: typeof SHOLAT_LIST[number]['key']) => {
+      const entry = l?.sholat_data?.[key] || null;
+      if (entry) return entry.status;
+      const state = getSlotWindowState({
+        slotKey: key,
+        tanggal: data.tanggal,
+        todayWib,
+        currentWibMinutes: serverWibMinutes,
+        windows: snapshot.sholatWindows,
+        entry: null,
+      });
+      return state === 'missed_punished' ? 'Tidak Melapor' : 'Belum Lapor';
+    };
+
     downloadCsvFile(
       `rekap-sholat-${data.tanggal}.csv`,
       [
@@ -422,44 +577,95 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
         'Tahajud',
         'Submit Pertama WIB',
         'Edit Count',
-        'Catatan Anomali',
+        'Catatan',
       ],
       items.map((row) => {
         const l = row.log;
-        const flags = Array.isArray(l?.anomaly_flags) ? l.anomaly_flags : [];
+        const flags = Array.isArray(l?.anomaly_flags) ? [...l.anomaly_flags] : [];
+        const missed = getMissedPunishedSlots({
+          tanggal: data.tanggal,
+          todayWib,
+          currentWibMinutes: serverWibMinutes,
+          windows: snapshot.sholatWindows,
+          sholatData: l?.sholat_data || null,
+        });
+        if (missed.length > 0) {
+          flags.push(`Tidak Melapor (${missed.map((m) => m.label).join(', ')})`);
+        }
         return [
           data.tanggal,
           row.nama_lengkap,
           row.kelas_kamar,
-          l?.sholat_data?.subuh?.status || 'Belum Lapor',
-          l?.sholat_data?.dhuha?.status || 'Belum Lapor',
-          l?.sholat_data?.dzuhur?.status || 'Belum Lapor',
-          l?.sholat_data?.ashar?.status || 'Belum Lapor',
-          l?.sholat_data?.maghrib?.status || 'Belum Lapor',
-          l?.sholat_data?.isya?.status || 'Belum Lapor',
-          l?.sholat_data?.tahajud?.status || 'Belum Lapor',
+          slotValueForCsv(l, 'subuh'),
+          slotValueForCsv(l, 'dhuha'),
+          slotValueForCsv(l, 'dzuhur'),
+          slotValueForCsv(l, 'ashar'),
+          slotValueForCsv(l, 'maghrib'),
+          slotValueForCsv(l, 'isya'),
+          slotValueForCsv(l, 'tahajud'),
           l ? formatWibTime(l.submitted_at) : '-',
           l?.edit_count ?? 0,
-          flags.join('; ') || (l ? 'Normal' : 'Belum Lapor'),
+          flags.join('; ') || (l ? 'Tepat Waktu' : 'Belum Lapor'),
         ];
       })
     );
   };
 
+  // Merge archive month dots (< activeWindowStart) with live synced active-window dots
   const daySummaryMap = useMemo(() => {
     const map = new Map<string, MonthCalendarDaySummary>();
-    for (const d of monthData?.days || []) {
-      map.set(d.tanggal, d);
+    for (const d of archiveMonthData?.days || []) {
+      if (d.tanggal < activeWindowStart) {
+        map.set(d.tanggal, d);
+      }
+    }
+    const activeIds = new Set(
+      snapshot.santriList.filter((s) => s.is_active).map((s) => s.id)
+    );
+    for (const log of Object.values(snapshot.logsByKey)) {
+      if (!log.tanggal.startsWith(viewMonthPrefix)) continue;
+      if (log.tanggal < activeWindowStart) continue;
+      if (!activeIds.has(log.santri_id)) continue;
+      const existing = map.get(log.tanggal) || {
+        tanggal: log.tanggal,
+        sudahLaporCount: 0,
+        terlambatCount: 0,
+        anomaliCount: 0,
+      };
+      existing.sudahLaporCount += 1;
+      const flags = Array.isArray(log.anomaly_flags) ? log.anomaly_flags : [];
+      if (flags.some((f) => f.startsWith('Terlambat Lapor'))) {
+        existing.terlambatCount += 1;
+      }
+      const missedCount = getMissedPunishedSlots({
+        tanggal: log.tanggal,
+        todayWib,
+        currentWibMinutes: serverWibMinutes,
+        windows: snapshot.sholatWindows,
+        sholatData: log.sholat_data,
+      }).length;
+      if (flags.some((f) => f.startsWith('Perlu Dicek')) || missedCount > 0) {
+        existing.anomaliCount += 1;
+      }
+      map.set(log.tanggal, existing);
     }
     return map;
-  }, [monthData]);
+  }, [
+    archiveMonthData,
+    activeWindowStart,
+    snapshot.santriList,
+    snapshot.logsByKey,
+    viewMonthPrefix,
+    todayWib,
+    serverWibMinutes,
+    snapshot.sholatWindows,
+  ]);
 
   const calendarCells = useMemo(
     () => buildCalendarCells(viewYear, viewMonth),
     [viewYear, viewMonth]
   );
 
-  const todayWib = data?.tanggal_wib_hari_ini || monthData?.tanggal_wib_hari_ini || initialTanggalWib;
   const summary = data?.summary || {
     totalSantriAktif: 0,
     sudahLaporCount: 0,
@@ -480,7 +686,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
       {/* Bottom Panel Header */}
       <div
         className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-4 py-3 sm:px-5 ${
-          fullScreen ? 'shrink-0 shadow-xs' : ''
+          fullScreen ? 'shrink-0 shadow-xs pt-safe' : ''
         }`}
       >
         <div className="min-w-0">
@@ -494,8 +700,18 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
             <span className="font-semibold text-emerald-700">{summary.sudahLaporCount} Sudah Lapor</span>
             {' · '}
             <span className="font-semibold text-slate-700">{belumLaporCount} Belum Lapor</span>
-            {' · '}
-            <span className="text-amber-700">{summary.terlambatCount} Terlambat</span>
+            {tidakMelaporCount > 0 && (
+              <>
+                {' · '}
+                <span className="font-semibold text-red-700">{tidakMelaporCount} Tidak Melapor</span>
+              </>
+            )}
+            {summary.terlambatCount > 0 && (
+              <>
+                {' · '}
+                <span className="text-amber-700">{summary.terlambatCount} Terlambat</span>
+              </>
+            )}
             {summary.anomaliCount > 0 && (
               <>
                 {' · '}
@@ -558,9 +774,12 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
             className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
           >
             <option value="semua">Semua Status ({summary.totalSantriAktif})</option>
+            <option value="tidak_melapor">Tidak Melapor ({tidakMelaporCount})</option>
             <option value="sudah_lapor">Sudah Lapor ({summary.sudahLaporCount})</option>
             <option value="belum_lapor">Belum Lapor ({belumLaporCount})</option>
-            <option value="terlambat">Terlambat Lapor ({summary.terlambatCount})</option>
+            {summary.terlambatCount > 0 && (
+              <option value="terlambat">Terlambat Lapor ({summary.terlambatCount})</option>
+            )}
             <option value="anomali">Perlu Dicek ({summary.anomaliCount})</option>
             <option value="diedit">Pernah Diedit</option>
           </select>
@@ -595,7 +814,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
           scrollContainerRef={fullscreenListRef}
           className="flex-1 flex flex-col min-h-0 bg-white"
         >
-          <div ref={fullscreenListRef} className="flex-1 overflow-y-auto bg-white">
+          <div ref={fullscreenListRef} className="flex-1 overflow-y-auto bg-white pb-safe">
             {loading ? (
               <div className="px-4 py-12 text-center text-xs text-slate-500">
                 <Loader2 className="h-5 w-5 animate-spin text-emerald-600 mx-auto mb-2" />
@@ -636,13 +855,21 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                     const hasAnomaly = flags.some((f) => f.startsWith('Perlu Dicek'));
                     const hasLate = flags.some((f) => f.startsWith('Terlambat Lapor'));
                     const wasEdited = (log?.edit_count || 0) > 0;
+                    const missedSlots = getMissedPunishedSlots({
+                      tanggal,
+                      todayWib,
+                      currentWibMinutes: serverWibMinutes,
+                      windows: snapshot.sholatWindows,
+                      sholatData: log?.sholat_data || null,
+                    });
+                    const hasTidakMelapor = missedSlots.length > 0;
 
                     return (
                       <div
                         key={row.santri_id}
                         onClick={() => setSelectedSantriForCard(row)}
                         className={`px-4 py-3.5 transition-colors cursor-pointer hover:bg-slate-50 active:bg-slate-100/70 ${
-                          log ? '' : 'bg-slate-50/40'
+                          hasTidakMelapor ? 'bg-red-50/25' : log ? '' : 'bg-slate-50/40'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -669,6 +896,11 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                                 {formatWibTime(log.submitted_at)}
                               </div>
                             </div>
+                          ) : hasTidakMelapor ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-700 shrink-0">
+                              <AlertTriangle className="h-3 w-3" />
+                              Tidak Melapor ({missedSlots.length})
+                            </span>
                           ) : (
                             <span className="text-[11px] font-medium text-slate-400 shrink-0">
                               Belum Lapor
@@ -676,14 +908,20 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                           )}
                         </div>
 
-                        {log && (
+                        {(log || hasTidakMelapor) && (
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                             <span className="font-mono text-slate-600 tabular-nums">
-                              {jamaahCount} Jamaah · {munfaridCount} Munfarid
+                              {log ? `${jamaahCount} Jamaah · ${munfaridCount} Munfarid` : '0 laporan masuk'}
                             </span>
 
                             <div className="flex flex-wrap items-center gap-2">
-                              {!hasAnomaly && !hasLate && !wasEdited && (
+                              {hasTidakMelapor && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Tidak Melapor ({missedSlots.length})
+                                </span>
+                              )}
+                              {log && !hasTidakMelapor && !hasAnomaly && !hasLate && !wasEdited && (
                                 <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
                                   <CheckCircle2 className="h-3 w-3" />
                                   Tepat Waktu
@@ -695,7 +933,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                                   Terlambat
                                 </span>
                               )}
-                              {wasEdited && (
+                              {wasEdited && log && (
                                 <span className="inline-flex items-center gap-1 font-medium text-slate-600">
                                   <FileEdit className="h-3 w-3" />
                                   Edit {log.edit_count}x
@@ -714,20 +952,36 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                         <div className="mt-2.5 grid grid-cols-4 gap-1">
                           {SHOLAT_LIST.map((slot) => {
                             const sEntry = log?.sholat_data[slot.key];
+                            const slotState = getSlotWindowState({
+                              slotKey: slot.key,
+                              tanggal,
+                              todayWib,
+                              currentWibMinutes: serverWibMinutes,
+                              windows: snapshot.sholatWindows,
+                              entry: sEntry || null,
+                            });
                             return (
                               <div
                                 key={slot.key}
                                 className={`rounded-lg px-1.5 py-1 text-center text-[10px] ${
-                                  !sEntry
-                                    ? 'bg-slate-100 text-slate-400'
-                                    : sEntry.status === 'Jamaah'
+                                  sEntry
+                                    ? sEntry.status === 'Jamaah'
                                       ? 'bg-emerald-50 text-emerald-800 font-semibold'
                                       : 'bg-slate-200/80 text-slate-800 font-semibold'
+                                    : slotState === 'missed_punished'
+                                      ? 'bg-red-50 text-red-700 border border-red-200 font-semibold'
+                                      : 'bg-slate-100 text-slate-400'
                                 }`}
                               >
                                 <div className="truncate">{slot.label}</div>
                                 <div className="truncate text-[9px]">
-                                  {sEntry ? (sEntry.status === 'Jamaah' ? 'Jamaah' : 'Munfarid') : '-'}
+                                  {sEntry
+                                    ? sEntry.status === 'Jamaah'
+                                      ? 'Jamaah'
+                                      : 'Munfarid'
+                                    : slotState === 'missed_punished'
+                                      ? 'Tdk Lapor'
+                                      : '-'}
                                 </div>
                               </div>
                             );
@@ -746,7 +1000,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                         <th className="px-4 py-3 font-semibold">Santri &amp; Kamar</th>
                         <th className="px-4 py-3 font-semibold">Rincian Sholat</th>
                         <th className="px-4 py-3 font-semibold">Ringkasan</th>
-                        <th className="px-4 py-3 font-semibold">Status &amp; Peringatan</th>
+                        <th className="px-4 py-3 font-semibold">Status</th>
                         <th className="px-4 py-3 font-semibold text-right">Detail</th>
                       </tr>
                     </thead>
@@ -761,13 +1015,21 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                         const hasAnomaly = flags.some((f) => f.startsWith('Perlu Dicek'));
                         const hasLate = flags.some((f) => f.startsWith('Terlambat Lapor'));
                         const wasEdited = (log?.edit_count || 0) > 0;
+                        const missedSlots = getMissedPunishedSlots({
+                          tanggal,
+                          todayWib,
+                          currentWibMinutes: serverWibMinutes,
+                          windows: snapshot.sholatWindows,
+                          sholatData: log?.sholat_data || null,
+                        });
+                        const hasTidakMelapor = missedSlots.length > 0;
 
                         return (
                           <tr
                             key={row.santri_id}
                             onClick={() => setSelectedSantriForCard(row)}
                             className={`transition-colors cursor-pointer hover:bg-slate-50 ${
-                              log ? '' : 'bg-slate-50/40'
+                              hasTidakMelapor ? 'bg-red-50/20' : log ? '' : 'bg-slate-50/40'
                             }`}
                           >
                             <td className="px-4 py-3">
@@ -788,19 +1050,40 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {SHOLAT_LIST.map((slot) => {
                                   const sEntry = log?.sholat_data[slot.key];
+                                  const slotState = getSlotWindowState({
+                                    slotKey: slot.key,
+                                    tanggal,
+                                    todayWib,
+                                    currentWibMinutes: serverWibMinutes,
+                                    windows: snapshot.sholatWindows,
+                                    entry: sEntry || null,
+                                  });
                                   return (
                                     <span
                                       key={slot.key}
-                                      title={`${slot.label}: ${sEntry ? sEntry.status : 'Belum Lapor'}`}
+                                      title={`${slot.label}: ${
+                                        sEntry
+                                          ? sEntry.status
+                                          : slotState === 'missed_punished'
+                                            ? 'Tidak Melapor'
+                                            : 'Belum Lapor'
+                                      }`}
                                       className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                                        !sEntry
-                                          ? 'bg-slate-100 text-slate-400'
-                                          : sEntry.status === 'Jamaah'
+                                        sEntry
+                                          ? sEntry.status === 'Jamaah'
                                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                                             : 'bg-slate-100 text-slate-800 border border-slate-300'
+                                          : slotState === 'missed_punished'
+                                            ? 'bg-red-50 text-red-700 border border-red-200'
+                                            : 'bg-slate-100 text-slate-400'
                                       }`}
                                     >
-                                      {slot.label.slice(0, 2)}: {sEntry ? sEntry.status.slice(0, 1) : '-'}
+                                      {slot.label.slice(0, 2)}:{' '}
+                                      {sEntry
+                                        ? sEntry.status.slice(0, 1)
+                                        : slotState === 'missed_punished'
+                                          ? 'Tdk'
+                                          : '-'}
                                     </span>
                                   );
                                 })}
@@ -823,11 +1106,20 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                             </td>
 
                             <td className="px-4 py-3">
-                              {!log ? (
+                              {!log && !hasTidakMelapor ? (
                                 <span className="text-slate-400 font-medium">Belum Lapor</span>
                               ) : (
                                 <div className="flex flex-wrap gap-2 text-[11px]">
-                                  {!hasAnomaly && !hasLate && !wasEdited && (
+                                  {hasTidakMelapor && (
+                                    <span
+                                      title={missedSlots.map((m) => m.label).join(', ')}
+                                      className="inline-flex items-center gap-1 font-semibold text-red-700"
+                                    >
+                                      <AlertTriangle className="h-3.5 w-3.5" />
+                                      Tidak Melapor ({missedSlots.length})
+                                    </span>
+                                  )}
+                                  {log && !hasTidakMelapor && !hasAnomaly && !hasLate && !wasEdited && (
                                     <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
                                       <CheckCircle2 className="h-3.5 w-3.5" />
                                       Tepat Waktu
@@ -839,7 +1131,7 @@ export const AdminCalendarReportView: React.FC<AdminCalendarReportViewProps> = (
                                       Terlambat Lapor
                                     </span>
                                   )}
-                                  {wasEdited && (
+                                  {wasEdited && log && (
                                     <span className="inline-flex items-center gap-1 font-medium text-slate-600">
                                       <FileEdit className="h-3.5 w-3.5" />
                                       Diedit ({log.edit_count}x)

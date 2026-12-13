@@ -192,6 +192,7 @@ function escapeIlikeLiteral(input: string): string {
 interface SessionPayload {
   role: 'ustadzah' | 'santri';
   id: string;
+  admin_id?: string;
   nama: string;
   email?: string;
   kelas?: string;
@@ -383,6 +384,7 @@ interface StoreAdmin {
 interface StoreSantri {
   id: string;
   admin_id: string;
+  uuid?: string;
   nama_lengkap: string;
   kelas: string;
   kamar: string;
@@ -392,6 +394,7 @@ interface StoreSantri {
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 const storeAdmins: StoreAdmin[] = [];
@@ -524,22 +527,50 @@ function sanitizeSholatWindowsStrict(raw: unknown): SholatWindowsMap | null {
   return next;
 }
 
-async function getAdminSholatWindows(adminId: string): Promise<SholatWindowsMap> {
+function shiftWibDateStr(baseTanggal: string, deltaDays: number): string {
+  try {
+    const dt = new Date(`${baseTanggal}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  } catch {
+    return baseTanggal;
+  }
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function normalizeUuid(val: unknown): string | null {
+  const s = String(val || '').trim();
+  return UUID_REGEX.test(s) ? s.toLowerCase() : null;
+}
+
+const storeSholatWindowsUpdatedAt = new Map<string, string>();
+
+async function getAdminSholatWindowsWithMeta(
+  adminId: string
+): Promise<{ windows: SholatWindowsMap; updatedAt: string | null }> {
   const cached = storeSholatWindows.get(adminId);
-  if (cached) return normalizeSholatWindows(cached);
+  if (cached) {
+    return {
+      windows: normalizeSholatWindows(cached),
+      updatedAt: storeSholatWindowsUpdatedAt.get(adminId) || null,
+    };
+  }
 
   if (supabaseAdmin) {
     try {
       const { data, error } = await supabaseAdmin
         .from('admin_sholat_settings')
-        .select('sholat_windows')
+        .select('sholat_windows, updated_at')
         .eq('admin_id', adminId)
         .maybeSingle();
 
       if (!error && data?.sholat_windows) {
         const normalized = normalizeSholatWindows(data.sholat_windows);
+        const upd = (data.updated_at as string | null | undefined) || null;
         storeSholatWindows.set(adminId, normalized);
-        return normalized;
+        if (upd) storeSholatWindowsUpdatedAt.set(adminId, upd);
+        return { windows: normalized, updatedAt: upd };
       }
     } catch {
       // Fallback to auth metadata if table not migrated yet
@@ -551,14 +582,19 @@ async function getAdminSholatWindows(adminId: string): Promise<SholatWindowsMap>
       if (metaWindows) {
         const normalized = normalizeSholatWindows(metaWindows);
         storeSholatWindows.set(adminId, normalized);
-        return normalized;
+        return { windows: normalized, updatedAt: null };
       }
     } catch {
       // Fallback to defaults
     }
   }
 
-  return cloneDefaultSholatWindows();
+  return { windows: cloneDefaultSholatWindows(), updatedAt: null };
+}
+
+async function getAdminSholatWindows(adminId: string): Promise<SholatWindowsMap> {
+  const meta = await getAdminSholatWindowsWithMeta(adminId);
+  return meta.windows;
 }
 
 async function ensureUstadzahProfile(
@@ -600,7 +636,9 @@ async function saveAdminSholatWindows(
   windows: SholatWindowsMap
 ): Promise<SholatWindowsMap> {
   const normalized = normalizeSholatWindows(windows);
+  const nowIso = new Date().toISOString();
   storeSholatWindows.set(adminId, normalized);
+  storeSholatWindowsUpdatedAt.set(adminId, nowIso);
 
   if (supabaseAdmin) {
     await ensureUstadzahProfile(adminId);
@@ -911,10 +949,19 @@ app.post('/api/auth/ustadzah/register', async (req: Request, res: Response) => {
 
       const token = signSessionToken({ role: 'ustadzah', id: created.user.id, nama, email });
       setSessionCookie(req, res, token);
+      let supabaseAccessToken: string | undefined;
+      try {
+        const authClient = createSupabaseAuthClient();
+        const { data: signInData } = await authClient.auth.signInWithPassword({ email, password });
+        supabaseAccessToken = signInData?.session?.access_token;
+      } catch {
+        // Optional Realtime JWT
+      }
       res.json({
         token,
         user: { role: 'ustadzah', id: created.user.id, nama, email },
         mode: 'supabase',
+        ...(supabaseAccessToken ? { supabase_access_token: supabaseAccessToken } : {}),
       });
       return;
     }
@@ -1073,6 +1120,9 @@ app.post('/api/auth/ustadzah/login', async (req: Request, res: Response) => {
           token,
           user: { role: 'ustadzah', id: authData.user.id, nama: resolvedNama, email: resolvedEmail },
           mode: 'supabase',
+          ...(authData.session?.access_token
+            ? { supabase_access_token: authData.session.access_token }
+            : {}),
         });
         return;
       }
@@ -1107,6 +1157,9 @@ app.post('/api/auth/ustadzah/login', async (req: Request, res: Response) => {
         token,
         user: { role: 'ustadzah', id: authData.user.id, nama: resolvedNama, email: resolvedEmail },
         mode: 'demo',
+        ...(authData.session?.access_token
+          ? { supabase_access_token: authData.session.access_token }
+          : {}),
       });
       return;
     }
@@ -1150,6 +1203,7 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
     if (supabaseAdmin) {
       let candidates: Array<{
         id: string;
+        admin_id?: string | null;
         nama_lengkap: string;
         kelas?: string | null;
         kamar?: string | null;
@@ -1161,14 +1215,14 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
       const namaPattern = escapeIlikeLiteral(namaInput);
       const primary = await supabaseAdmin
         .from('santri_accounts')
-        .select('id, nama_lengkap, kelas, kamar, kelas_kamar, pin_hash, is_active')
+        .select('id, admin_id, nama_lengkap, kelas, kamar, kelas_kamar, pin_hash, is_active')
         .eq('is_active', true)
         .ilike('nama_lengkap', namaPattern);
 
       if (primary.error && isMissingColumnError(primary.error)) {
         const fallback = await supabaseAdmin
           .from('santri_accounts')
-          .select('id, nama_lengkap, kelas_kamar, pin_hash, is_active')
+          .select('id, admin_id, nama_lengkap, kelas_kamar, pin_hash, is_active')
           .eq('is_active', true)
           .ilike('nama_lengkap', namaPattern);
         if (fallback.error) {
@@ -1210,6 +1264,7 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
       const token = signSessionToken({
         role: 'santri',
         id: matched.id,
+        admin_id: matched.admin_id || undefined,
         nama: matched.nama_lengkap,
         kelas: kk.kelas,
         kamar: kk.kamar,
@@ -1221,6 +1276,7 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
         user: {
           role: 'santri',
           id: matched.id,
+          admin_id: matched.admin_id || undefined,
           nama: matched.nama_lengkap,
           kelas: kk.kelas,
           kamar: kk.kamar,
@@ -1253,6 +1309,7 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
     const token = signSessionToken({
       role: 'santri',
       id: matched.id,
+      admin_id: matched.admin_id || undefined,
       nama: matched.nama_lengkap,
       kelas: matched.kelas,
       kamar: matched.kamar,
@@ -1264,6 +1321,7 @@ app.post('/api/auth/santri/login', async (req: Request, res: Response) => {
       user: {
         role: 'santri',
         id: matched.id,
+        admin_id: matched.admin_id || undefined,
         nama: matched.nama_lengkap,
         kelas: matched.kelas,
         kamar: matched.kamar,
@@ -1283,6 +1341,7 @@ app.get('/api/auth/me', requireAuth(), async (req: AuthenticatedRequest, res: Re
       if (supabaseAdmin) {
         let santri: {
           id: string;
+          admin_id?: string | null;
           nama_lengkap: string;
           kelas?: string | null;
           kamar?: string | null;
@@ -1292,14 +1351,14 @@ app.get('/api/auth/me', requireAuth(), async (req: AuthenticatedRequest, res: Re
 
         const primary = await supabaseAdmin
           .from('santri_accounts')
-          .select('id, nama_lengkap, kelas, kamar, kelas_kamar, is_active')
+          .select('id, admin_id, nama_lengkap, kelas, kamar, kelas_kamar, is_active')
           .eq('id', auth.id)
           .maybeSingle();
 
         if (primary.error && isMissingColumnError(primary.error)) {
           const fallback = await supabaseAdmin
             .from('santri_accounts')
-            .select('id, nama_lengkap, kelas_kamar, is_active')
+            .select('id, admin_id, nama_lengkap, kelas_kamar, is_active')
             .eq('id', auth.id)
             .maybeSingle();
           santri = fallback.data;
@@ -1317,6 +1376,7 @@ app.get('/api/auth/me', requireAuth(), async (req: AuthenticatedRequest, res: Re
           user: {
             role: 'santri',
             id: santri.id,
+            admin_id: santri.admin_id || undefined,
             nama: santri.nama_lengkap,
             kelas: kk.kelas,
             kamar: kk.kamar,
@@ -1337,6 +1397,7 @@ app.get('/api/auth/me', requireAuth(), async (req: AuthenticatedRequest, res: Re
         user: {
           role: 'santri',
           id: found.id,
+          admin_id: found.admin_id || undefined,
           nama: found.nama_lengkap,
           kelas: found.kelas,
           kamar: found.kamar,
@@ -1367,8 +1428,189 @@ app.post('/api/auth/logout', (req: Request, res: Response) => {
 });
 
 // ============================================================================
-// API ROUTES: SANTRI DAILY LOGS (SHOLAT 5 WAKTU: JAMAAH / MUNFARID)
+// API ROUTES: SANTRI DELTA SYNC & DAILY LOGS (SCOPED STRICTLY TO santri_id)
 // ============================================================================
+app.get('/api/santri/sync/delta', requireAuth('santri'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const santriId = req.auth!.id;
+    const wib = getWibInfo();
+    const rawMode = String(req.query.mode || '').trim().toLowerCase();
+    const sinceParam = String(req.query.since || '').trim();
+    const sinceDate = sinceParam ? new Date(sinceParam) : null;
+    const hasValidSince = Boolean(sinceDate && !Number.isNaN(sinceDate.getTime()));
+    const mode: 'full' | 'delta' = rawMode === 'full' || !hasValidSince ? 'full' : 'delta';
+    const windowDays = Math.min(90, Math.max(7, Number(req.query.windowDays) || 30));
+    const limit = Math.min(150, Math.max(1, Number(req.query.limit) || 60));
+    const sinceIso = hasValidSince ? sinceDate!.toISOString() : '';
+    const minTanggal = shiftWibDateStr(wib.tanggal, -(windowDays - 1));
+
+    if (supabaseAdmin) {
+      let santriRow: {
+        id: string;
+        admin_id: string;
+        uuid?: string;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string;
+      } | null = null;
+
+      const sPrimary = await supabaseAdmin
+        .from('santri_accounts')
+        .select('id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at')
+        .eq('id', santriId)
+        .maybeSingle();
+
+      if (sPrimary.error && isMissingColumnError(sPrimary.error)) {
+        const sFallback = await supabaseAdmin
+          .from('santri_accounts')
+          .select('id, admin_id, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at')
+          .eq('id', santriId)
+          .maybeSingle();
+        santriRow = sFallback.data;
+      } else {
+        santriRow = sPrimary.data;
+      }
+
+      if (!santriRow || !santriRow.is_active) {
+        clearSessionCookie(req, res);
+        res.status(401).json({ error: 'Akun santri tidak aktif atau telah dihapus.' });
+        return;
+      }
+
+      const adminId = santriRow.admin_id;
+      const windowsMeta = adminId
+        ? await getAdminSholatWindowsWithMeta(adminId)
+        : { windows: cloneDefaultSholatWindows(), updatedAt: null };
+
+      const runLogQuery = async (withExtraCols: boolean) => {
+        const cols = withExtraCols
+          ? 'id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags'
+          : 'id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags';
+        let q = supabaseAdmin!.from('daily_logs').select(cols).eq('santri_id', santriId);
+        if (mode === 'delta') {
+          q = q.gte('updated_at', sinceIso).order('updated_at', { ascending: true }).limit(limit);
+        } else {
+          q = q.gte('tanggal', minTanggal).order('tanggal', { ascending: false }).limit(limit);
+        }
+        return await q;
+      };
+
+      let logItems: DailyLogRow[] = [];
+      const lPrimary = await runLogQuery(true);
+      if (lPrimary.error && isMissingColumnError(lPrimary.error)) {
+        const lFallback = await runLogQuery(false);
+        if (lFallback.error) {
+          res.status(500).json({ error: 'Gagal sinkronisasi laporan santri.' });
+          return;
+        }
+        logItems = ((lFallback.data || []) as unknown as DailyLogRow[]).map((r) => ({
+          ...r,
+          admin_id: adminId,
+          uuid: r.uuid || r.id,
+        }));
+      } else if (lPrimary.error) {
+        res.status(500).json({ error: 'Gagal sinkronisasi laporan santri.' });
+        return;
+      } else {
+        logItems = (lPrimary.data || []) as unknown as DailyLogRow[];
+      }
+
+      const kk = splitKelasKamar(santriRow);
+      const nowMs = new Date(wib.iso).getTime();
+      let latestMs = 0;
+      const tsList: string[] = [
+        ...(santriRow.updated_at ? [santriRow.updated_at] : []),
+        ...(windowsMeta.updatedAt ? [windowsMeta.updatedAt] : []),
+        ...logItems.map((l) => l.updated_at),
+      ];
+      for (const ts of tsList) {
+        const ms = new Date(ts).getTime();
+        if (!Number.isNaN(ms) && ms > latestMs) latestMs = ms;
+      }
+      const deltaCursor = latestMs > 0 && latestMs <= nowMs ? new Date(latestMs).toISOString() : wib.iso;
+
+      res.json({
+        mode,
+        server_now_iso: wib.iso,
+        tanggal_wib_hari_ini: wib.tanggal,
+        jam_wib: wib.jam,
+        wib_minutes: wib.totalMinutes,
+        delta_cursor: deltaCursor,
+        admin_id: adminId || null,
+        santri: {
+          id: santriRow.id,
+          admin_id: adminId,
+          uuid: santriRow.uuid || santriRow.id,
+          nama_lengkap: santriRow.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          is_active: santriRow.is_active,
+          last_login_at: santriRow.last_login_at,
+          created_at: santriRow.created_at,
+          updated_at: santriRow.updated_at || santriRow.created_at,
+        },
+        log_items: logItems,
+        sholat_windows: windowsMeta.windows,
+        sholat_windows_updated_at: windowsMeta.updatedAt,
+      });
+      return;
+    }
+
+    const santri = storeSantris.find((s) => s.id === santriId && s.is_active);
+    if (!santri) {
+      clearSessionCookie(req, res);
+      res.status(401).json({ error: 'Akun santri tidak aktif atau telah dihapus.' });
+      return;
+    }
+    const windowsMeta = santri.admin_id
+      ? await getAdminSholatWindowsWithMeta(santri.admin_id)
+      : { windows: cloneDefaultSholatWindows(), updatedAt: null };
+    const logItems = storeLogs
+      .filter((l) =>
+        l.santri_id === santriId &&
+        (mode === 'delta' ? l.updated_at >= sinceIso : l.tanggal >= minTanggal)
+      )
+      .sort((a, b) =>
+        mode === 'delta' ? a.updated_at.localeCompare(b.updated_at) : b.tanggal.localeCompare(a.tanggal)
+      )
+      .slice(0, limit);
+
+    res.json({
+      mode,
+      server_now_iso: wib.iso,
+      tanggal_wib_hari_ini: wib.tanggal,
+      jam_wib: wib.jam,
+      wib_minutes: wib.totalMinutes,
+      delta_cursor: wib.iso,
+      admin_id: santri.admin_id || null,
+      santri: {
+        id: santri.id,
+        admin_id: santri.admin_id,
+        uuid: santri.uuid || santri.id,
+        nama_lengkap: santri.nama_lengkap,
+        kelas: santri.kelas,
+        kamar: santri.kamar,
+        kelas_kamar: santri.kelas_kamar,
+        is_active: santri.is_active,
+        last_login_at: santri.last_login_at,
+        created_at: santri.created_at,
+        updated_at: santri.updated_at || santri.created_at,
+      },
+      log_items: logItems,
+      sholat_windows: windowsMeta.windows,
+      sholat_windows_updated_at: windowsMeta.updatedAt,
+    });
+  } catch {
+    res.status(500).json({ error: 'Gagal melakukan sinkronisasi data santri.' });
+  }
+});
+
 app.get('/api/santri/today', requireAuth('santri'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const wib = getWibInfo();
@@ -1409,6 +1651,7 @@ app.get('/api/santri/today', requireAuth('santri'), async (req: AuthenticatedReq
         jam_wib: wib.jam,
         wib_minutes: wib.totalMinutes,
         server_now_iso: wib.iso,
+        admin_id: adminId || null,
         sholat_windows: sholatWindows,
         log: (logRow as DailyLogRow | null) || null,
       });
@@ -1430,6 +1673,7 @@ app.get('/api/santri/today', requireAuth('santri'), async (req: AuthenticatedReq
       jam_wib: wib.jam,
       wib_minutes: wib.totalMinutes,
       server_now_iso: wib.iso,
+      admin_id: santri.admin_id || null,
       sholat_windows: sholatWindows,
       log: logRow,
     });
@@ -1494,6 +1738,7 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
       ? await getAdminSholatWindows(santriState.adminId)
       : cloneDefaultSholatWindows();
 
+    const clientUuid = normalizeUuid(req.body?.uuid || req.body?.client_mutation_id);
     const incomingSholat = (req.body?.sholat_statuses || {}) as Partial<Record<SholatKey, SholatStatus>>;
 
     let existing: DailyLogRow | null = null;
@@ -1517,25 +1762,33 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
           const win = sholatWindows[k];
           if (wib.totalMinutes < win.startMinutes) {
             res.status(400).json({
-              error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Jadwal melapor dimulai pukul ${formatMinutesToHHMM(win.startMinutes)} WIB.`,
+              error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+            });
+            return;
+          }
+          if (wib.totalMinutes > win.endMinutes) {
+            res.status(400).json({
+              error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
             });
             return;
           }
           sholatData[k] = {
             status,
             reported_at: wib.iso,
-            is_late_report: wib.totalMinutes > win.endMinutes,
+            is_late_report: false,
           };
         }
       }
 
       if (Object.keys(sholatData).length === 0) {
-        res.status(400).json({ error: 'Pilih minimal satu waktu sholat (Jamaah atau Munfarid).' });
+        res.status(400).json({ error: 'Pilih minimal satu waktu sholat yang sedang dibuka (Jamaah atau Munfarid).' });
         return;
       }
 
       const newLog: DailyLogRow = {
         id: crypto.randomUUID(),
+        admin_id: santriState.adminId || undefined,
+        uuid: clientUuid || crypto.randomUUID(),
         santri_id: santriId,
         tanggal: wib.tanggal,
         sholat_data: sholatData,
@@ -1547,25 +1800,54 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
       newLog.anomaly_flags = computeAnomalyFlags(newLog);
 
       if (supabaseAdmin) {
-        const { data: inserted, error } = await supabaseAdmin
+        const baseNewLog = {
+          santri_id: newLog.santri_id,
+          tanggal: newLog.tanggal,
+          sholat_data: newLog.sholat_data,
+          submitted_at: newLog.submitted_at,
+          updated_at: newLog.updated_at,
+          edit_count: 0,
+          anomaly_flags: newLog.anomaly_flags,
+        };
+        const primaryIns = await supabaseAdmin
           .from('daily_logs')
-          .insert({
-            santri_id: newLog.santri_id,
-            tanggal: newLog.tanggal,
-            sholat_data: newLog.sholat_data,
-            submitted_at: newLog.submitted_at,
-            updated_at: newLog.updated_at,
-            edit_count: 0,
-            anomaly_flags: newLog.anomaly_flags,
-          })
-          .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+          .upsert(
+            {
+              ...baseNewLog,
+              ...(santriState.adminId ? { admin_id: santriState.adminId } : {}),
+              ...(clientUuid ? { uuid: clientUuid } : {}),
+            },
+            { onConflict: 'santri_id,tanggal' }
+          )
+          .select('id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
           .single();
 
-        if (error || !inserted) {
+        let savedInserted = primaryIns.data as DailyLogRow | null;
+        if (primaryIns.error && isMissingColumnError(primaryIns.error)) {
+          const fallbackIns = await supabaseAdmin
+            .from('daily_logs')
+            .upsert(baseNewLog, { onConflict: 'santri_id,tanggal' })
+            .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+            .single();
+          if (fallbackIns.error || !fallbackIns.data) {
+            res.status(500).json({ error: 'Gagal menyimpan laporan sholat.' });
+            return;
+          }
+          savedInserted = fallbackIns.data as DailyLogRow;
+        } else if (primaryIns.error || !savedInserted) {
           res.status(500).json({ error: 'Gagal menyimpan laporan sholat.' });
           return;
         }
-        res.json({ log: inserted, server_now_iso: wib.iso, sholat_windows: sholatWindows });
+
+        res.json({
+          log: {
+            ...savedInserted,
+            admin_id: savedInserted.admin_id || santriState.adminId || undefined,
+            uuid: savedInserted.uuid || savedInserted.id,
+          },
+          server_now_iso: wib.iso,
+          sholat_windows: sholatWindows,
+        });
         return;
       }
 
@@ -1575,9 +1857,10 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
       return;
     }
 
-    // Existing log update: allow unfilled slots later in the day, enforce 20m edit lock on already-filled slots
+    // Existing log update: allow unfilled slots strictly within their window, disallow editing already-reported slots (1x only)
     const auditEntries: Omit<AuditHistoryItem, 'id'>[] = [];
     const nextSholatData: SholatDataMap = { ...existing.sholat_data };
+    let hasChanges = false;
 
     for (const k of SHOLAT_KEYS) {
       const incoming = incomingSholat[k];
@@ -1587,40 +1870,48 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
       if (!prevSlot && incoming && VALID_SHOLAT_STATUSES.has(incoming)) {
         if (wib.totalMinutes < win.startMinutes) {
           res.status(400).json({
-            error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Jadwal melapor dimulai pukul ${formatMinutesToHHMM(win.startMinutes)} WIB.`,
+            error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+          });
+          return;
+        }
+        if (wib.totalMinutes > win.endMinutes) {
+          res.status(400).json({
+            error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
           });
           return;
         }
         nextSholatData[k] = {
           status: incoming,
           reported_at: wib.iso,
-          is_late_report: wib.totalMinutes > win.endMinutes,
+          is_late_report: false,
         };
+        hasChanges = true;
       } else if (prevSlot && incoming && VALID_SHOLAT_STATUSES.has(incoming) && incoming !== prevSlot.status) {
-        const slotElapsed = now.getTime() - new Date(prevSlot.reported_at).getTime();
-        if (slotElapsed > EDIT_WINDOW_MS) {
-          res.status(403).json({
-            error: `Sholat ${k.toUpperCase()} sudah terkunci karena melewati batas edit 20 menit.`,
-          });
-          return;
-        }
-        nextSholatData[k] = {
-          ...prevSlot,
-          status: incoming,
-        };
-        auditEntries.push({
-          daily_log_id: existing.id,
-          field_changed: `sholat_${k}`,
-          old_value: prevSlot.status,
-          new_value: incoming,
-          changed_at: wib.iso,
+        res.status(403).json({
+          error: `Laporan Sholat ${SHOLAT_LABELS[k]} sudah dikirim dan hanya dapat dilaporkan satu kali.`,
         });
+        return;
       }
+    }
+
+    if (!hasChanges) {
+      res.json({
+        log: {
+          ...existing,
+          admin_id: existing.admin_id || santriState.adminId || undefined,
+          uuid: existing.uuid || existing.id,
+        },
+        server_now_iso: wib.iso,
+        sholat_windows: sholatWindows,
+      });
+      return;
     }
 
     const updatedEditCount = existing.edit_count + (auditEntries.length > 0 ? 1 : 0);
     const updatedLog: DailyLogRow = {
       ...existing,
+      admin_id: existing.admin_id || santriState.adminId || undefined,
+      uuid: existing.uuid || existing.id,
       sholat_data: nextSholatData,
       updated_at: wib.iso,
       edit_count: updatedEditCount,
@@ -1629,7 +1920,7 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
     updatedLog.anomaly_flags = computeAnomalyFlags(updatedLog);
 
     if (supabaseAdmin) {
-      const { data: saved, error: updErr } = await supabaseAdmin
+      const primaryUpd = await supabaseAdmin
         .from('daily_logs')
         .update({
           sholat_data: updatedLog.sholat_data,
@@ -1639,10 +1930,29 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
         })
         .eq('id', existing.id)
         .eq('santri_id', santriId)
-        .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+        .select('id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
         .single();
 
-      if (updErr || !saved) {
+      let savedUpdated = primaryUpd.data as DailyLogRow | null;
+      if (primaryUpd.error && isMissingColumnError(primaryUpd.error)) {
+        const fallbackUpd = await supabaseAdmin
+          .from('daily_logs')
+          .update({
+            sholat_data: updatedLog.sholat_data,
+            updated_at: updatedLog.updated_at,
+            edit_count: updatedLog.edit_count,
+            anomaly_flags: updatedLog.anomaly_flags,
+          })
+          .eq('id', existing.id)
+          .eq('santri_id', santriId)
+          .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+          .single();
+        if (fallbackUpd.error || !fallbackUpd.data) {
+          res.status(500).json({ error: 'Gagal memperbarui laporan.' });
+          return;
+        }
+        savedUpdated = fallbackUpd.data as DailyLogRow;
+      } else if (primaryUpd.error || !savedUpdated) {
         res.status(500).json({ error: 'Gagal memperbarui laporan.' });
         return;
       }
@@ -1651,7 +1961,15 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
         await supabaseAdmin.from('log_audit_history').insert(auditEntries);
       }
 
-      res.json({ log: saved, server_now_iso: wib.iso, sholat_windows: sholatWindows });
+      res.json({
+        log: {
+          ...savedUpdated,
+          admin_id: savedUpdated.admin_id || santriState.adminId || undefined,
+          uuid: savedUpdated.uuid || savedUpdated.id,
+        },
+        server_now_iso: wib.iso,
+        sholat_windows: sholatWindows,
+      });
       return;
     }
 
@@ -1668,8 +1986,224 @@ app.put('/api/santri/daily-log', requireAuth('santri'), async (req: Authenticate
 });
 
 // ============================================================================
-// API ROUTES: ADMIN DASHBOARD, AUDIT TRAIL & SANTRI MANAGEMENT (PER-ADMIN ISOLATION)
+// API ROUTES: ADMIN DELTA SYNC, AUDIT TRAIL & SANTRI MANAGEMENT (PER-ADMIN ISOLATION)
 // ============================================================================
+app.get('/api/ustadzah/sync/delta', requireAuth('ustadzah'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminId = req.auth!.id;
+    const wib = getWibInfo();
+    const rawMode = String(req.query.mode || '').trim().toLowerCase();
+    const sinceParam = String(req.query.since || '').trim();
+    const sinceDate = sinceParam ? new Date(sinceParam) : null;
+    const hasValidSince = Boolean(sinceDate && !Number.isNaN(sinceDate.getTime()));
+    const mode: 'full' | 'delta' = rawMode === 'full' || !hasValidSince ? 'full' : 'delta';
+    const windowDays = Math.min(90, Math.max(7, Number(req.query.windowDays) || 45));
+    const limit = Math.min(250, Math.max(1, Number(req.query.limit) || 180));
+    const sinceIso = hasValidSince ? sinceDate!.toISOString() : '';
+    const minTanggal = shiftWibDateStr(wib.tanggal, -(windowDays - 1));
+
+    const windowsMeta = await getAdminSholatWindowsWithMeta(adminId);
+
+    if (supabaseAdmin) {
+      type RawSantriDeltaRow = {
+        id: string;
+        admin_id: string;
+        uuid?: string | null;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        pin_encrypted?: string | null;
+        parent_pin_hash?: string | null;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string | null;
+      };
+
+      const runSantriQuery = async (withUpdatedCol: boolean) => {
+        const cols = withUpdatedCol
+          ? 'id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, pin_encrypted, parent_pin_hash, is_active, last_login_at, created_at, updated_at'
+          : 'id, admin_id, nama_lengkap, kelas_kamar, parent_pin_hash, is_active, last_login_at, created_at';
+        let q = supabaseAdmin!.from('santri_accounts').select(cols).eq('admin_id', adminId);
+        if (withUpdatedCol && mode === 'delta') {
+          q = q.gte('updated_at', sinceIso).order('updated_at', { ascending: true }).limit(limit);
+        } else {
+          q = q.order('nama_lengkap', { ascending: true }).limit(500);
+        }
+        return await q;
+      };
+
+      let santriRaw: RawSantriDeltaRow[] = [];
+      let santriHasUpdatedCol = true;
+      const sPrimary = await runSantriQuery(true);
+      if (sPrimary.error && isMissingColumnError(sPrimary.error)) {
+        santriHasUpdatedCol = false;
+        const sFallback = await runSantriQuery(false);
+        if (sFallback.error) {
+          res.status(500).json({ error: 'Gagal sinkronisasi data santri.' });
+          return;
+        }
+        santriRaw = (sFallback.data || []) as unknown as RawSantriDeltaRow[];
+      } else if (sPrimary.error) {
+        res.status(500).json({ error: 'Gagal sinkronisasi data santri.' });
+        return;
+      } else {
+        santriRaw = (sPrimary.data || []) as unknown as RawSantriDeltaRow[];
+      }
+
+      const santriItems: SantriAccountRow[] = santriRaw.map((row) => {
+        const kk = splitKelasKamar(row);
+        const enc = row.pin_encrypted || (row.parent_pin_hash?.startsWith('encv1:') ? row.parent_pin_hash : null);
+        return {
+          id: row.id,
+          admin_id: row.admin_id,
+          uuid: row.uuid || row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          has_credential_pin: Boolean(decryptCredentialPin(enc)),
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+          updated_at: row.updated_at || row.created_at,
+        };
+      });
+
+      const runLogsByAdmin = async () => {
+        let q = supabaseAdmin!
+          .from('daily_logs')
+          .select('id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+          .eq('admin_id', adminId);
+        if (mode === 'delta') {
+          q = q.gte('updated_at', sinceIso).order('updated_at', { ascending: true }).limit(limit);
+        } else {
+          q = q.gte('tanggal', minTanggal).order('tanggal', { ascending: false }).limit(500);
+        }
+        return await q;
+      };
+
+      let logItems: DailyLogRow[] = [];
+      const lPrimary = await runLogsByAdmin();
+      if (lPrimary.error && isMissingColumnError(lPrimary.error)) {
+        let ownedIds: string[] = [];
+        if (santriHasUpdatedCol && mode === 'delta') {
+          const { data: idRows } = await supabaseAdmin
+            .from('santri_accounts')
+            .select('id')
+            .eq('admin_id', adminId);
+          ownedIds = (idRows || []).map((r) => String(r.id));
+        } else {
+          ownedIds = santriItems.map((s) => s.id);
+        }
+
+        if (ownedIds.length > 0) {
+          let lq = supabaseAdmin
+            .from('daily_logs')
+            .select('id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags')
+            .in('santri_id', ownedIds);
+          if (mode === 'delta') {
+            lq = lq.gte('updated_at', sinceIso).order('updated_at', { ascending: true }).limit(limit);
+          } else {
+            lq = lq.gte('tanggal', minTanggal).order('tanggal', { ascending: false }).limit(500);
+          }
+          const lFallback = await lq;
+          if (lFallback.error) {
+            res.status(500).json({ error: 'Gagal sinkronisasi laporan harian.' });
+            return;
+          }
+          logItems = ((lFallback.data || []) as DailyLogRow[]).map((r) => ({
+            ...r,
+            admin_id: adminId,
+            uuid: r.uuid || r.id,
+          }));
+        }
+      } else if (lPrimary.error) {
+        res.status(500).json({ error: 'Gagal sinkronisasi laporan harian.' });
+        return;
+      } else {
+        logItems = (lPrimary.data || []) as DailyLogRow[];
+      }
+
+      const nowMs = new Date(wib.iso).getTime();
+      let latestMs = 0;
+      const tsList: string[] = [
+        ...(windowsMeta.updatedAt ? [windowsMeta.updatedAt] : []),
+        ...santriItems.map((s) => s.updated_at || s.created_at),
+        ...logItems.map((l) => l.updated_at),
+      ];
+      for (const ts of tsList) {
+        const ms = new Date(ts).getTime();
+        if (!Number.isNaN(ms) && ms > latestMs) latestMs = ms;
+      }
+      const deltaCursor = latestMs > 0 && latestMs <= nowMs ? new Date(latestMs).toISOString() : wib.iso;
+
+      res.json({
+        mode,
+        server_now_iso: wib.iso,
+        tanggal_wib_hari_ini: wib.tanggal,
+        delta_cursor: deltaCursor,
+        santri_items: santriItems,
+        log_items: logItems,
+        sholat_windows: windowsMeta.windows,
+        sholat_windows_updated_at: windowsMeta.updatedAt,
+        ...(mode === 'full'
+          ? {
+              all_santri_ids: santriItems.map((s) => s.id),
+              active_santri_ids: santriItems.filter((s) => s.is_active).map((s) => s.id),
+            }
+          : {}),
+      });
+      return;
+    }
+
+    const ownedSantri = storeSantris.filter((s) => s.admin_id === adminId);
+    const ownedSet = new Set(ownedSantri.map((s) => s.id));
+    const santriItems: SantriAccountRow[] = ownedSantri
+      .filter((s) => mode === 'full' || (s.updated_at || s.created_at) >= sinceIso)
+      .map((s) => ({
+        id: s.id,
+        admin_id: s.admin_id,
+        uuid: s.uuid || s.id,
+        nama_lengkap: s.nama_lengkap,
+        kelas: s.kelas,
+        kamar: s.kamar,
+        kelas_kamar: s.kelas_kamar,
+        has_credential_pin: Boolean(decryptCredentialPin(s.pin_encrypted)),
+        is_active: s.is_active,
+        last_login_at: s.last_login_at,
+        created_at: s.created_at,
+        updated_at: s.updated_at || s.created_at,
+      }));
+    const logItems = storeLogs
+      .filter(
+        (l) =>
+          ownedSet.has(l.santri_id) &&
+          (mode === 'delta' ? l.updated_at >= sinceIso : l.tanggal >= minTanggal)
+      )
+      .slice(0, mode === 'delta' ? limit : 500);
+
+    res.json({
+      mode,
+      server_now_iso: wib.iso,
+      tanggal_wib_hari_ini: wib.tanggal,
+      delta_cursor: wib.iso,
+      santri_items: santriItems,
+      log_items: logItems,
+      sholat_windows: windowsMeta.windows,
+      sholat_windows_updated_at: windowsMeta.updatedAt,
+      ...(mode === 'full'
+        ? {
+            all_santri_ids: ownedSantri.map((s) => s.id),
+            active_santri_ids: ownedSantri.filter((s) => s.is_active).map((s) => s.id),
+          }
+        : {}),
+    });
+  } catch {
+    res.status(500).json({ error: 'Gagal sinkronisasi delta Admin.' });
+  }
+});
 app.get('/api/ustadzah/sholat-windows', requireAuth('ustadzah'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminId = req.auth!.id;
@@ -2134,6 +2668,7 @@ app.get('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authenticat
 app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const adminId = req.auth!.id;
+    const clientUuid = normalizeUuid(req.body?.uuid || req.body?.id);
     const nama_lengkap = String(req.body?.nama_lengkap || '').trim();
     const kelas = String(req.body?.kelas || '').trim();
     const kamar = String(req.body?.kamar || '').trim();
@@ -2152,6 +2687,43 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
     if (supabaseAdmin) {
       await ensureUstadzahProfile(adminId, req.auth!.nama, req.auth!.email);
 
+      if (clientUuid) {
+        const byUuid = await supabaseAdmin
+          .from('santri_accounts')
+          .select('id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at')
+          .eq('admin_id', adminId)
+          .or(`id.eq.${clientUuid},uuid.eq.${clientUuid}`)
+          .maybeSingle();
+
+        if (!byUuid.error && byUuid.data) {
+          const kk = splitKelasKamar(byUuid.data);
+          res.json({
+            santri: {
+              id: byUuid.data.id,
+              admin_id: adminId,
+              uuid: byUuid.data.uuid || byUuid.data.id,
+              nama_lengkap: byUuid.data.nama_lengkap,
+              kelas: kk.kelas,
+              kamar: kk.kamar,
+              kelas_kamar: kk.kelas_kamar,
+              has_credential_pin: true,
+              is_active: byUuid.data.is_active,
+              last_login_at: byUuid.data.last_login_at,
+              created_at: byUuid.data.created_at,
+              updated_at: byUuid.data.updated_at || byUuid.data.created_at,
+            },
+            credential: {
+              id: byUuid.data.id,
+              nama_lengkap: byUuid.data.nama_lengkap,
+              kelas: kk.kelas,
+              kamar: kk.kamar,
+              pin_awal: pin,
+            },
+          });
+          return;
+        }
+      }
+
       const { data: existingInRoom } = await supabaseAdmin
         .from('santri_accounts')
         .select('id')
@@ -2167,10 +2739,12 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
 
       let insertedId = '';
       let createdAt = nowIso;
+      let updatedAt = nowIso;
 
       const primary = await supabaseAdmin
         .from('santri_accounts')
         .insert({
+          ...(clientUuid ? { id: clientUuid, uuid: clientUuid } : {}),
           admin_id: adminId,
           nama_lengkap,
           kelas,
@@ -2182,13 +2756,14 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
           must_change_pin: false,
           is_active: true,
         })
-        .select('id, created_at')
+        .select('id, created_at, updated_at')
         .single();
 
       if (primary.error && isMissingColumnError(primary.error)) {
         const fallback = await supabaseAdmin
           .from('santri_accounts')
           .insert({
+            ...(clientUuid ? { id: clientUuid } : {}),
             admin_id: adminId,
             nama_lengkap,
             kelas_kamar,
@@ -2210,6 +2785,7 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
         }
         insertedId = fallback.data.id;
         createdAt = fallback.data.created_at;
+        updatedAt = createdAt;
       } else if (primary.error || !primary.data) {
         res.status(500).json({
           error: isMissingTableError(primary.error)
@@ -2220,11 +2796,13 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
       } else {
         insertedId = primary.data.id;
         createdAt = primary.data.created_at;
+        updatedAt = (primary.data.updated_at as string | undefined) || createdAt;
       }
 
       const santri: SantriAccountRow = {
         id: insertedId,
         admin_id: adminId,
+        uuid: clientUuid || insertedId,
         nama_lengkap,
         kelas,
         kamar,
@@ -2233,6 +2811,7 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
         is_active: true,
         last_login_at: null,
         created_at: createdAt,
+        updated_at: updatedAt,
       };
 
       res.json({
@@ -2248,6 +2827,38 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
       return;
     }
 
+    if (clientUuid) {
+      const existingByUuid = storeSantris.find(
+        (s) => s.admin_id === adminId && (s.id === clientUuid || s.uuid === clientUuid)
+      );
+      if (existingByUuid) {
+        res.json({
+          santri: {
+            id: existingByUuid.id,
+            admin_id: existingByUuid.admin_id,
+            uuid: existingByUuid.uuid || existingByUuid.id,
+            nama_lengkap: existingByUuid.nama_lengkap,
+            kelas: existingByUuid.kelas,
+            kamar: existingByUuid.kamar,
+            kelas_kamar: existingByUuid.kelas_kamar,
+            has_credential_pin: true,
+            is_active: existingByUuid.is_active,
+            last_login_at: existingByUuid.last_login_at,
+            created_at: existingByUuid.created_at,
+            updated_at: existingByUuid.updated_at || existingByUuid.created_at,
+          },
+          credential: {
+            id: existingByUuid.id,
+            nama_lengkap: existingByUuid.nama_lengkap,
+            kelas: existingByUuid.kelas,
+            kamar: existingByUuid.kamar,
+            pin_awal: pin,
+          },
+        });
+        return;
+      }
+    }
+
     const duplicate = storeSantris.some(
       (s) =>
         s.admin_id === adminId &&
@@ -2260,9 +2871,11 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
       return;
     }
 
+    const assignedId = clientUuid || `snt-${crypto.randomUUID().slice(0, 8)}`;
     const newSantri: StoreSantri = {
-      id: `snt-${crypto.randomUUID().slice(0, 8)}`,
+      id: assignedId,
       admin_id: adminId,
+      uuid: assignedId,
       nama_lengkap,
       kelas,
       kamar,
@@ -2272,6 +2885,7 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
       is_active: true,
       last_login_at: null,
       created_at: nowIso,
+      updated_at: nowIso,
     };
     storeSantris.push(newSantri);
     persistLocalStore();
@@ -2280,6 +2894,7 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
       santri: {
         id: newSantri.id,
         admin_id: newSantri.admin_id,
+        uuid: newSantri.uuid,
         nama_lengkap: newSantri.nama_lengkap,
         kelas: newSantri.kelas,
         kamar: newSantri.kamar,
@@ -2288,6 +2903,7 @@ app.post('/api/ustadzah/santri', requireAuth('ustadzah'), async (req: Authentica
         is_active: true,
         last_login_at: null,
         created_at: nowIso,
+        updated_at: nowIso,
       },
       credential: {
         id: newSantri.id,
@@ -2503,21 +3119,66 @@ app.patch('/api/ustadzah/santri/:id/toggle-active', requireAuth('ustadzah'), asy
     const adminId = req.auth!.id;
     const id = String(req.params.id || '');
     const isActive = Boolean(req.body?.is_active);
+    const nowIso = new Date().toISOString();
 
     if (supabaseAdmin) {
-      const { data, error } = await supabaseAdmin
+      let row: {
+        id: string;
+        admin_id: string;
+        uuid?: string | null;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string | null;
+      } | null = null;
+
+      const primary = await supabaseAdmin
         .from('santri_accounts')
-        .update({ is_active: isActive })
+        .update({ is_active: isActive, updated_at: nowIso })
         .eq('id', id)
         .eq('admin_id', adminId)
-        .select('id')
-        .single();
+        .select('id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at')
+        .maybeSingle();
 
-      if (error || !data) {
+      if (primary.error && isMissingColumnError(primary.error)) {
+        const fallback = await supabaseAdmin
+          .from('santri_accounts')
+          .update({ is_active: isActive })
+          .eq('id', id)
+          .eq('admin_id', adminId)
+          .select('id, admin_id, nama_lengkap, kelas_kamar, is_active, last_login_at, created_at')
+          .maybeSingle();
+        row = fallback.data;
+      } else {
+        row = primary.data;
+      }
+
+      if (!row) {
         res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
         return;
       }
-      res.json({ ok: true, is_active: isActive });
+      const kk = splitKelasKamar(row);
+      res.json({
+        ok: true,
+        is_active: isActive,
+        santri: {
+          id: row.id,
+          admin_id: row.admin_id,
+          uuid: row.uuid || row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+          updated_at: row.updated_at || nowIso,
+        },
+      });
       return;
     }
 
@@ -2527,10 +3188,148 @@ app.patch('/api/ustadzah/santri/:id/toggle-active', requireAuth('ustadzah'), asy
       return;
     }
     found.is_active = isActive;
+    found.updated_at = nowIso;
     persistLocalStore();
-    res.json({ ok: true, is_active: isActive });
+    res.json({
+      ok: true,
+      is_active: isActive,
+      santri: {
+        id: found.id,
+        admin_id: found.admin_id,
+        uuid: found.uuid || found.id,
+        nama_lengkap: found.nama_lengkap,
+        kelas: found.kelas,
+        kamar: found.kamar,
+        kelas_kamar: found.kelas_kamar,
+        has_credential_pin: Boolean(decryptCredentialPin(found.pin_encrypted)),
+        is_active: found.is_active,
+        last_login_at: found.last_login_at,
+        created_at: found.created_at,
+        updated_at: found.updated_at,
+      },
+    });
   } catch {
     res.status(500).json({ error: 'Gagal mengubah status akun santri.' });
+  }
+});
+
+app.patch('/api/ustadzah/santri/:id/pin', requireAuth('ustadzah'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const adminId = req.auth!.id;
+    const id = String(req.params.id || '');
+    const pin = String(req.body?.pin || '').trim();
+    if (!/^\d{4,6}$/.test(pin)) {
+      res.status(400).json({ error: 'PIN baru harus berupa angka 4–6 digit.' });
+      return;
+    }
+
+    const pin_hash = hashSecret(pin);
+    const pin_encrypted = encryptCredentialPin(pin);
+    const nowIso = new Date().toISOString();
+
+    if (supabaseAdmin) {
+      let row: {
+        id: string;
+        admin_id: string;
+        uuid?: string | null;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string | null;
+      } | null = null;
+
+      const primary = await supabaseAdmin
+        .from('santri_accounts')
+        .update({ pin_hash, pin_encrypted, parent_pin_hash: pin_encrypted, updated_at: nowIso })
+        .eq('id', id)
+        .eq('admin_id', adminId)
+        .select('id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at')
+        .maybeSingle();
+
+      if (primary.error && isMissingColumnError(primary.error)) {
+        const fallback = await supabaseAdmin
+          .from('santri_accounts')
+          .update({ pin_hash, parent_pin_hash: pin_encrypted })
+          .eq('id', id)
+          .eq('admin_id', adminId)
+          .select('id, admin_id, nama_lengkap, kelas_kamar, is_active, last_login_at, created_at')
+          .maybeSingle();
+        row = fallback.data;
+      } else {
+        row = primary.data;
+      }
+
+      if (!row) {
+        res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
+        return;
+      }
+      const kk = splitKelasKamar(row);
+      res.json({
+        ok: true,
+        santri: {
+          id: row.id,
+          admin_id: row.admin_id,
+          uuid: row.uuid || row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          has_credential_pin: true,
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+          updated_at: row.updated_at || nowIso,
+        },
+        credential: {
+          id: row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          pin_awal: pin,
+        },
+      });
+      return;
+    }
+
+    const found = storeSantris.find((s) => s.id === id && s.admin_id === adminId);
+    if (!found) {
+      res.status(404).json({ error: 'Santri tidak ditemukan di kamar Anda.' });
+      return;
+    }
+    found.pin_hash = pin_hash;
+    found.pin_encrypted = pin_encrypted;
+    found.updated_at = nowIso;
+    persistLocalStore();
+    res.json({
+      ok: true,
+      santri: {
+        id: found.id,
+        admin_id: found.admin_id,
+        uuid: found.uuid || found.id,
+        nama_lengkap: found.nama_lengkap,
+        kelas: found.kelas,
+        kamar: found.kamar,
+        kelas_kamar: found.kelas_kamar,
+        has_credential_pin: true,
+        is_active: found.is_active,
+        last_login_at: found.last_login_at,
+        created_at: found.created_at,
+        updated_at: found.updated_at,
+      },
+      credential: {
+        id: found.id,
+        nama_lengkap: found.nama_lengkap,
+        kelas: found.kelas,
+        kamar: found.kamar,
+        pin_awal: pin,
+      },
+    });
+  } catch {
+    res.status(500).json({ error: 'Gagal mengubah PIN santri.' });
   }
 });
 

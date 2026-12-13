@@ -148,7 +148,7 @@ export const BackExitPromptToast: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-6 left-1/2 z-[100] -translate-x-1/2 rounded-xl bg-slate-900/90 px-4 py-2.5 text-xs font-medium text-white shadow-lg backdrop-blur-sm"
+      className="pointer-events-none fixed bottom-[max(1.5rem,env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))] left-1/2 z-[100] -translate-x-1/2 rounded-xl bg-slate-900/90 px-4 py-2.5 text-xs font-medium text-white shadow-lg backdrop-blur-sm"
     >
       Tekan kembali sekali lagi untuk keluar
     </div>

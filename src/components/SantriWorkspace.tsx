@@ -13,14 +13,9 @@ import {
   User,
   WifiOff,
 } from 'lucide-react';
+import { useMutabaahSync } from '../hooks/useMutabaahSync';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import {
-  fetchSantriHistory,
-  fetchSantriToday,
-  formatWibDate,
-  formatWibTime,
-  saveSantriDailyLog,
-} from '../lib/api';
+import { formatWibDate, formatWibTime } from '../lib/api';
 import { useBackHandler } from '../lib/backNavigation';
 import { MenuCardIllustration } from '../lib/menuCardIllustrations';
 import { useAppTheme } from '../lib/theme';
@@ -29,13 +24,14 @@ import {
   SHOLAT_LIST,
   SHOLAT_STATUS_OPTIONS,
   formatMinutesToHHMM,
+  getMissedPunishedSlots,
+  getSlotWindowState,
+  getWibMinutesFromMs,
 } from '../types/ibadah';
 import type {
   AuthSessionUser,
-  DailyLogRow,
   SholatKey,
   SholatStatus,
-  SholatWindowsMap,
 } from '../types/ibadah';
 import { BACAAN_MENU_ITEMS, BacaanPlaceholderView, isBacaanKey } from './BacaanPlaceholderView';
 import type { BacaanKey } from './BacaanPlaceholderView';
@@ -55,60 +51,14 @@ interface SantriWorkspaceProps {
 
 type SantriSection = 'home' | BacaanKey | 'sholat';
 
-interface CachedSantriState {
-  tanggalWib: string;
-  jamWib: string;
-  todayLog: DailyLogRow | null;
-  historyLogs: DailyLogRow[];
-  sholatWindows?: SholatWindowsMap;
-}
-
-const EDIT_WINDOW_MS = 20 * 60 * 1000;
-
-function getWibTotalMinutesFromMs(ms: number): number {
-  try {
-    const fmt = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    const parts = fmt.formatToParts(new Date(ms));
-    const hourStr = parts.find((p) => p.type === 'hour')?.value || '0';
-    const minStr = parts.find((p) => p.type === 'minute')?.value || '0';
-    const hour = Number(hourStr === '24' ? '0' : hourStr);
-    return hour * 60 + Number(minStr);
-  } catch {
-    return 12 * 60;
-  }
-}
-
-function readSantriCache(santriId: string): CachedSantriState | null {
-  try {
-    const raw = window.localStorage.getItem(`mutabaah_santri_cache_${santriId}`);
-    return raw ? (JSON.parse(raw) as CachedSantriState) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSantriCache(santriId: string, state: CachedSantriState) {
-  try {
-    window.localStorage.setItem(`mutabaah_santri_cache_${santriId}`, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
-  token,
   user,
   onLogout,
 }) => {
   const isOnline = useOnlineStatus();
   const { theme } = useAppTheme();
   const isDark = theme.mode === 'dark';
-  const initialCache = useMemo(() => readSantriCache(user.id), [user.id]);
+  const { snapshot, getServerNowMs, syncNow, queueSaveDailyLog } = useMutabaahSync();
 
   const [section, setSection] = useState<SantriSection>('home');
   const [activeTab, setActiveTab] = useState<'today' | 'history'>('today');
@@ -116,25 +66,40 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
 
   useBackHandler(section !== 'home', () => setSection('home'));
 
-  const [loading, setLoading] = useState(!initialCache);
   const [saving, setSaving] = useState(false);
-  const [tanggalWib, setTanggalWib] = useState(initialCache?.tanggalWib || '');
-  const [jamWib, setJamWib] = useState(initialCache?.jamWib || '');
-  const [serverNowMs, setServerNowMs] = useState<number>(Date.now());
+  const [clockTickMs, setClockTickMs] = useState<number>(() => getServerNowMs());
 
-  const [todayLog, setTodayLog] = useState<DailyLogRow | null>(initialCache?.todayLog || null);
-  const [historyLogs, setHistoryLogs] = useState<DailyLogRow[]>(initialCache?.historyLogs || []);
-  const [sholatWindows, setSholatWindows] = useState<SholatWindowsMap>(
-    initialCache?.sholatWindows || DEFAULT_SHOLAT_WINDOWS
+  useEffect(() => {
+    setClockTickMs(getServerNowMs());
+    const id = window.setInterval(() => {
+      setClockTickMs(getServerNowMs());
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, [getServerNowMs, snapshot.serverOffsetMs]);
+
+  const tanggalWib = snapshot.tanggalWib;
+  const jamWib = snapshot.jamWib;
+  const sholatWindows = snapshot.sholatWindows;
+
+  const todayLog = useMemo(
+    () => (tanggalWib ? snapshot.logsByKey[`${user.id}:${tanggalWib}`] || null : null),
+    [snapshot.logsByKey, user.id, tanggalWib]
   );
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const historyFetchedAtRef = React.useRef<number>(0);
+
+  const historyLogs = useMemo(
+    () =>
+      Object.values(snapshot.logsByKey)
+        .filter((l) => l.santri_id === user.id)
+        .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+        .slice(0, 30),
+    [snapshot.logsByKey, user.id]
+  );
 
   const [sholatStatuses, setSholatStatuses] = useState<Partial<Record<SholatKey, SholatStatus>>>(() => {
     const next: Partial<Record<SholatKey, SholatStatus>> = {};
-    if (initialCache?.todayLog) {
+    if (todayLog) {
       for (const item of SHOLAT_LIST) {
-        const entry = initialCache.todayLog.sholat_data[item.key];
+        const entry = todayLog.sholat_data?.[item.key];
         if (entry) next[item.key] = entry.status;
       }
     }
@@ -142,172 +107,143 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
   });
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const hydrateFromLog = (log: DailyLogRow | null) => {
-    setTodayLog(log);
-    if (!log) {
-      setSholatStatuses({});
-      return;
-    }
-
-    const nextSholat: Partial<Record<SholatKey, SholatStatus>> = {};
-    for (const item of SHOLAT_LIST) {
-      const entry = log.sholat_data[item.key];
-      if (entry) nextSholat[item.key] = entry.status;
-    }
-    setSholatStatuses(nextSholat);
-  };
-
-  const loadToday = useCallback(async () => {
-    if (!isOnline) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await fetchSantriToday(token);
-      const nextWindows = res.sholat_windows || DEFAULT_SHOLAT_WINDOWS;
-      setTanggalWib(res.tanggal_wib);
-      setJamWib(res.jam_wib);
-      setServerNowMs(new Date(res.server_now_iso).getTime());
-      setSholatWindows(nextWindows);
-      hydrateFromLog(res.log);
-      writeSantriCache(user.id, {
-        tanggalWib: res.tanggal_wib,
-        jamWib: res.jam_wib,
-        todayLog: res.log,
-        historyLogs,
-        sholatWindows: nextWindows,
-      });
-    } catch (err) {
-      if (isOnline) {
-        setFeedback({
-          type: 'error',
-          text: err instanceof Error ? err.message : 'Gagal memuat laporan hari ini.',
-        });
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [token, isOnline, user.id, historyLogs]);
-
-  const loadHistory = useCallback(
-    async (force = false) => {
-      if (!isOnline) return;
-      if (
-        !force &&
-        historyFetchedAtRef.current > 0 &&
-        Date.now() - historyFetchedAtRef.current < 2 * 60 * 1000
-      ) {
-        return;
-      }
-      setHistoryLoading(true);
-      try {
-        const res = await fetchSantriHistory(token);
-        historyFetchedAtRef.current = Date.now();
-        setHistoryLogs(res.items);
-        writeSantriCache(user.id, {
-          tanggalWib,
-          jamWib,
-          todayLog,
-          historyLogs: res.items,
-          sholatWindows,
-        });
-      } catch {
-        // Ignore transient error
-      } finally {
-        setHistoryLoading(false);
-      }
-    },
-    [token, isOnline, user.id, tanggalWib, jamWib, todayLog, sholatWindows]
-  );
-
-  // Auto-sync today's prayer log & clock whenever online
   useEffect(() => {
-    if (isOnline) {
-      loadToday();
-    } else {
-      setLoading(false);
+    const next: Partial<Record<SholatKey, SholatStatus>> = {};
+    if (todayLog) {
+      for (const item of SHOLAT_LIST) {
+        const entry = todayLog.sholat_data?.[item.key];
+        if (entry) next[item.key] = entry.status;
+      }
     }
-  }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (section === 'sholat' && activeTab === 'history' && isOnline) {
-      void loadHistory(false);
-    }
-  }, [section, activeTab, isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
+    setSholatStatuses(next);
+  }, [todayLog?.updated_at, tanggalWib]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handlePullRefresh = useCallback(async () => {
     if (!isOnline) return;
-    if (activeTab === 'history') {
-      await loadHistory(true);
-    } else {
-      await loadToday();
-    }
-  }, [isOnline, activeTab, loadHistory, loadToday]);
+    await syncNow({ bypassCooldown: true, manual: true });
+  }, [isOnline, syncNow]);
 
-  const remainingGlobalEditMin = useMemo(() => {
-    if (!todayLog) return null;
-    const elapsed = serverNowMs - new Date(todayLog.submitted_at).getTime();
-    const remMs = EDIT_WINDOW_MS - elapsed;
-    return remMs > 0 ? Math.ceil(remMs / 60000) : 0;
-  }, [todayLog, serverNowMs]);
+  const loading = snapshot.isSyncing && !todayLog && historyLogs.length === 0 && !snapshot.lastSyncedAt;
+  const serverNowMs = clockTickMs;
+  const serverWibMinutes = useMemo(() => getWibMinutesFromMs(serverNowMs), [serverNowMs]);
 
-  const serverWibMinutes = useMemo(() => getWibTotalMinutesFromMs(serverNowMs), [serverNowMs]);
+  const missedSlotsToday = useMemo(
+    () =>
+      getMissedPunishedSlots({
+        tanggal: tanggalWib,
+        todayWib: tanggalWib,
+        currentWibMinutes: serverWibMinutes,
+        windows: sholatWindows,
+        sholatData: todayLog?.sholat_data || null,
+      }),
+    [tanggalWib, serverWibMinutes, sholatWindows, todayLog?.sholat_data]
+  );
 
-  const isSlotBeforeStart = (key: SholatKey): boolean => {
-    if (todayLog?.sholat_data[key]) return false;
-    const win = sholatWindows[key] || DEFAULT_SHOLAT_WINDOWS[key];
-    return serverWibMinutes < win.startMinutes;
-  };
+  const openSlotsCount = useMemo(
+    () =>
+      SHOLAT_LIST.filter(
+        (slot) =>
+          getSlotWindowState({
+            slotKey: slot.key,
+            tanggal: tanggalWib,
+            todayWib: tanggalWib,
+            currentWibMinutes: serverWibMinutes,
+            windows: sholatWindows,
+            entry: todayLog?.sholat_data?.[slot.key] || null,
+          }) === 'open'
+      ).length,
+    [tanggalWib, serverWibMinutes, sholatWindows, todayLog?.sholat_data]
+  );
 
-  const isSlotLocked = (key: SholatKey): boolean => {
-    const existingSlot = todayLog?.sholat_data[key];
-    if (!existingSlot) return false;
-    const elapsed = serverNowMs - new Date(existingSlot.reported_at).getTime();
-    return elapsed > EDIT_WINDOW_MS;
-  };
+  const openSelectedCount = useMemo(
+    () =>
+      SHOLAT_LIST.filter((slot) => {
+        const state = getSlotWindowState({
+          slotKey: slot.key,
+          tanggal: tanggalWib,
+          todayWib: tanggalWib,
+          currentWibMinutes: serverWibMinutes,
+          windows: sholatWindows,
+          entry: todayLog?.sholat_data?.[slot.key] || null,
+        });
+        return state === 'open' && Boolean(sholatStatuses[slot.key]);
+      }).length,
+    [tanggalWib, serverWibMinutes, sholatWindows, todayLog?.sholat_data, sholatStatuses]
+  );
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
 
-    if (!isOnline) {
-      setFeedback({
-        type: 'error',
-        text: 'Koneksi internet wajib aktif untuk melaporkan sholat.',
+    const payloadStatuses: Partial<Record<SholatKey, SholatStatus>> = {};
+    let newOpenSelected = 0;
+
+    for (const slot of SHOLAT_LIST) {
+      const savedSlot = todayLog?.sholat_data?.[slot.key] || null;
+      if (savedSlot) {
+        payloadStatuses[slot.key] = savedSlot.status;
+        continue;
+      }
+      const chosen = sholatStatuses[slot.key];
+      if (!chosen) continue;
+
+      const state = getSlotWindowState({
+        slotKey: slot.key,
+        tanggal: tanggalWib,
+        todayWib: tanggalWib,
+        currentWibMinutes: serverWibMinutes,
+        windows: sholatWindows,
+        entry: null,
       });
-      return;
+      if (state === 'open') {
+        payloadStatuses[slot.key] = chosen;
+        newOpenSelected += 1;
+      } else if (state === 'missed_punished') {
+        setFeedback({
+          type: 'error',
+          text: `Waktu melapor Sholat ${slot.label} sudah habis dan tercatat Tidak Melapor.`,
+        });
+        return;
+      } else if (state === 'before_start') {
+        const win = sholatWindows[slot.key] || DEFAULT_SHOLAT_WINDOWS[slot.key];
+        setFeedback({
+          type: 'error',
+          text: `Belum waktunya melapor Sholat ${slot.label}. Jadwal dimulai pukul ${formatMinutesToHHMM(win.startMinutes)} WIB.`,
+        });
+        return;
+      }
     }
 
-    if (Object.keys(sholatStatuses).length === 0) {
+    if (newOpenSelected === 0) {
       setFeedback({
         type: 'error',
-        text: 'Pilih minimal satu waktu sholat (Jamaah atau Munfarid).',
+        text:
+          openSlotsCount === 0
+            ? 'Saat ini tidak ada waktu sholat yang sedang dibuka untuk dilaporkan.'
+            : 'Pilih minimal satu waktu sholat yang sedang dibuka (Jamaah atau Munfarid).',
       });
       return;
     }
 
     setSaving(true);
     try {
-      const res = await saveSantriDailyLog(token, {
-        sholat_statuses: sholatStatuses,
-      });
-      const nextWindows = res.sholat_windows || sholatWindows;
-      setServerNowMs(new Date(res.server_now_iso).getTime());
-      setSholatWindows(nextWindows);
-      historyFetchedAtRef.current = 0;
-      hydrateFromLog(res.log);
-      writeSantriCache(user.id, {
-        tanggalWib,
-        jamWib,
-        todayLog: res.log,
-        historyLogs,
-        sholatWindows: nextWindows,
-      });
-      setFeedback({
-        type: 'success',
-        text: `Laporan sholat tersimpan pada ${formatWibTime(res.log.updated_at)} (waktu server WIB).`,
-      });
+      const res = await queueSaveDailyLog(payloadStatuses, tanggalWib);
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: res.error || 'Gagal menyimpan laporan.',
+        });
+      } else if (res.queuedOffline) {
+        setFeedback({
+          type: 'success',
+          text: 'Laporan disimpan di antrian lokal (offline) dan akan terkirim otomatis saat internet tersambung.',
+        });
+      } else {
+        setFeedback({
+          type: 'success',
+          text: `Laporan sholat tersimpan pada ${formatWibTime(res.log.updated_at)} (waktu server WIB) dan langsung dikunci (1x lapor).`,
+        });
+      }
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -318,17 +254,19 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
     }
   };
 
-  const completedSholatCount = Object.keys(sholatStatuses).length;
+  const completedSholatCount = Object.keys(todayLog?.sholat_data || {}).length;
   const isBacaan = isBacaanKey(section);
 
   return (
     <div
       className={`app-shell relative z-10 min-h-dvh flex flex-col bg-transparent ${
-        section === 'sholat' ? 'pb-16 sm:pb-8' : ''
+        section === 'sholat'
+          ? 'pb-[calc(4.5rem+max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))] sm:pb-8'
+          : 'pb-safe'
       }`}
     >
       {/* 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md pt-safe">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
@@ -411,7 +349,8 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
       </header>
 
       {section === 'home' ? (
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-3.5 py-3 sm:px-6 sm:py-6">
+        <PullToRefresh onRefresh={handlePullRefresh} disabled={!isOnline} className="flex-1 flex flex-col">
+          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-3.5 py-3 sm:px-6 sm:py-6">
           <div className="mb-2.5 sm:mb-5 flex items-baseline justify-between gap-2 shrink-0">
             <div className="min-w-0">
               <h1 className="text-base sm:text-xl font-bold text-slate-900 truncate">
@@ -509,12 +448,13 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                 <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 truncate">
                   {isOnline
                     ? 'Sholat wajib, Dhuha & Tahajud (Jamaah / Munfarid)'
-                    : 'Wajib online untuk mengirim laporan sholat'}
+                    : 'Offline · laporan tetap disimpan lokal & terkirim otomatis'}
                 </p>
               </div>
             </button>
           </section>
-        </main>
+          </main>
+        </PullToRefresh>
       ) : section === 'yasin' ? (
         <YasinReaderView />
       ) : section === 'wirid' ? (
@@ -549,7 +489,7 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                   <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
                     <WifiOff className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
                     <span>
-                      Anda sedang offline. Koneksi internet wajib aktif untuk melaporkan sholat ke server WIB.
+                      Mode Offline — laporan yang Anda kirim tetap tersimpan aman di antrian lokal dan terkirim otomatis begitu internet tersambung.
                     </span>
                   </div>
                 )}
@@ -569,15 +509,29 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                       <span className="font-mono font-semibold text-slate-800 tabular-nums">
                         {completedSholatCount}/{SHOLAT_LIST.length}
                       </span>
+                      {missedSlotsToday.length > 0 && (
+                        <>
+                          {' · '}
+                          <span className="font-semibold text-red-700 tabular-nums">
+                            {missedSlotsToday.length} Tidak Melapor
+                          </span>
+                        </>
+                      )}
                       {' · '}
-                      {todayLog
-                        ? remainingGlobalEditMin && remainingGlobalEditMin > 0
-                          ? `Batas ubah isian tersisa ${remainingGlobalEditMin} menit`
-                          : 'Isian yang sudah disimpan terkunci (>20 menit)'
-                        : 'Waktu pelaporan mengikuti jam server WIB'}
+                      <span>Hanya 1x lapor sesuai jadwal dibuka admin (WIB)</span>
                     </p>
                   </div>
                 </div>
+
+                {missedSlotsToday.length > 0 && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+                    <span>
+                      <strong>Tidak Melapor ({missedSlotsToday.length} waktu):</strong>{' '}
+                      {missedSlotsToday.map((s) => s.label).join(', ')} sudah melewati batas waktu laporan dan otomatis dikunci.
+                    </span>
+                  </div>
+                )}
 
                 {feedback && (
                   <div
@@ -601,12 +555,22 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="divide-y divide-slate-100">
                     {SHOLAT_LIST.map((slot) => {
-                      const savedSlot = todayLog?.sholat_data[slot.key];
-                      const currentVal = sholatStatuses[slot.key];
+                      const savedSlot = todayLog?.sholat_data?.[slot.key];
                       const win = sholatWindows[slot.key] || DEFAULT_SHOLAT_WINDOWS[slot.key];
-                      const notYetStarted = isSlotBeforeStart(slot.key);
-                      const isPastCutoff = !savedSlot && serverWibMinutes > win.endMinutes;
-                      const locked = isSlotLocked(slot.key) || notYetStarted || !isOnline;
+                      const slotState = getSlotWindowState({
+                        slotKey: slot.key,
+                        tanggal: tanggalWib,
+                        todayWib: tanggalWib,
+                        currentWibMinutes: serverWibMinutes,
+                        windows: sholatWindows,
+                        entry: savedSlot || null,
+                      });
+                      const currentVal = savedSlot
+                        ? savedSlot.status
+                        : slotState === 'open'
+                          ? sholatStatuses[slot.key]
+                          : undefined;
+                      const locked = slotState !== 'open';
                       const windowLabel = `${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB`;
 
                       return (
@@ -619,35 +583,35 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-2 text-[11px]">
-                              {notYetStarted && (
-                                <span className="inline-flex items-center gap-1 text-slate-500">
-                                  <Clock className="h-3 w-3" />
-                                  Dibuka {formatMinutesToHHMM(win.startMinutes)} WIB
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              {slotState === 'before_start' && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-slate-600 font-medium">
+                                  <Lock className="h-3 w-3" />
+                                  Belum Waktunya · Dibuka {formatMinutesToHHMM(win.startMinutes)} WIB
                                 </span>
                               )}
-                              {isPastCutoff && (
-                                <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
+                              {slotState === 'open' && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-emerald-700 font-semibold">
                                   <Clock className="h-3 w-3" />
-                                  Melewati batas · tercatat terlambat
+                                  Dibuka s.d. {formatMinutesToHHMM(win.endMinutes)} WIB
+                                </span>
+                              )}
+                              {slotState === 'missed_punished' && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-red-50 border border-red-200 px-2 py-0.5 text-red-700 font-semibold">
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Tidak Melapor (Waktu Habis)
                                 </span>
                               )}
                               {savedSlot && (
-                                <span className="font-mono text-slate-500 tabular-nums">
-                                  Dilaporkan {formatWibTime(savedSlot.reported_at)}
-                                </span>
-                              )}
-                              {savedSlot?.is_late_report && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 font-medium text-amber-800">
-                                  <AlertTriangle className="h-3 w-3" />
-                                  Terlambat Lapor
-                                </span>
-                              )}
-                              {isSlotLocked(slot.key) && (
-                                <span className="inline-flex items-center gap-1 text-slate-400">
-                                  <Lock className="h-3 w-3" />
-                                  Terkunci
-                                </span>
+                                <>
+                                  <span className="font-mono text-slate-500 tabular-nums">
+                                    Dilaporkan {formatWibTime(savedSlot.reported_at)}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 font-medium text-emerald-800">
+                                    <Lock className="h-3 w-3" />
+                                    Terkunci (1x Lapor)
+                                  </span>
+                                </>
                               )}
                             </div>
                           </div>
@@ -671,7 +635,9 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                                       ? opt === 'Jamaah'
                                         ? 'border-emerald-600 bg-emerald-600 text-white'
                                         : 'border-slate-800 bg-slate-800 text-white'
-                                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                      : slotState === 'missed_punished'
+                                        ? 'border-red-200 bg-red-50/40 text-red-400'
+                                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                                   } disabled:opacity-55 disabled:cursor-not-allowed`}
                                 >
                                   {opt}
@@ -687,13 +653,17 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
 
                 <button
                   type="submit"
-                  disabled={saving || !isOnline}
-                  className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+                  disabled={saving || openSelectedCount === 0}
+                  className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-55 disabled:cursor-not-allowed transition-colors"
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}
-                  {isOnline
-                    ? 'Kirim Laporan'
-                    : 'Butuh Koneksi Internet untuk Mengirim Laporan'}
+                  {openSlotsCount === 0
+                    ? 'Tidak Ada Jadwal Laporan yang Sedang Dibuka'
+                    : openSelectedCount === 0
+                      ? 'Pilih Waktu Sholat yang Sedang Dibuka'
+                      : isOnline
+                        ? `Kirim Laporan (${openSelectedCount} Sholat)`
+                        : `Simpan ke Antrian Lokal (${openSelectedCount} Sholat)`}
                 </button>
               </form>
             )
@@ -716,11 +686,11 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                  <h3 className="text-base font-semibold text-slate-900">Riwayat Sholat (14 Hari Terakhir)</h3>
+                  <h3 className="text-base font-semibold text-slate-900">Riwayat Sholat (30 Hari Terakhir)</h3>
                   <span className="text-[11px] text-slate-400">Tarik layar ke bawah</span>
                 </div>
 
-                {historyLoading ? (
+                {snapshot.isSyncing && historyLogs.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-500">Memuat riwayat...</div>
                 ) : historyLogs.length === 0 ? (
                   <div className="py-10 text-center text-sm text-slate-500">
@@ -734,6 +704,13 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                         val: log.sholat_data?.[s.key]?.status,
                       })).filter((x) => Boolean(x.val));
                       const jamaahCount = entries.filter((e) => e.val === 'Jamaah').length;
+                      const missedForDay = getMissedPunishedSlots({
+                        tanggal: log.tanggal,
+                        todayWib: tanggalWib,
+                        currentWibMinutes: serverWibMinutes,
+                        windows: sholatWindows,
+                        sholatData: log.sholat_data,
+                      });
 
                       return (
                         <div key={log.id} className="py-4 space-y-1.5">
@@ -748,6 +725,12 @@ export const SantriWorkspace: React.FC<SantriWorkspaceProps> = ({
                           <p className="text-xs text-slate-600">
                             {entries.map((e) => `${e.label}: ${e.val}`).join(' · ')}
                           </p>
+                          {missedForDay.length > 0 && (
+                            <p className="text-xs font-semibold text-red-700">
+                              Tidak Melapor ({missedForDay.length}):{' '}
+                              {missedForDay.map((m) => m.label).join(', ')}
+                            </p>
+                          )}
                         </div>
                       );
                     })}

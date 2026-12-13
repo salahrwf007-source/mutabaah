@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { VECTOR_WALLPAPERS, VectorWallpaperSvg } from './vectorWallpapers';
 import type { VectorWallpaperId } from './vectorWallpapers';
 
@@ -197,6 +198,14 @@ function applyThemeToDocument(theme: AppThemeConfig) {
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
     metaTheme.setAttribute('content', theme.mode === 'dark' ? activeBg : scale['600']);
+  }
+
+  if (typeof Capacitor?.isNativePlatform === 'function' && Capacitor.isNativePlatform()) {
+    void SystemBars.setStyle({
+      style: theme.mode === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+    }).catch(() => {
+      // Ignore if SystemBars plugin is unavailable in a given WebView wrapper
+    });
   }
 }
 

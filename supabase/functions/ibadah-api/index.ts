@@ -34,6 +34,8 @@ type SholatWindowsMap = Record<SholatKey, SholatTimeWindow>;
 
 interface DailyLogRow {
   id: string;
+  admin_id?: string;
+  uuid?: string;
   santri_id: string;
   tanggal: string;
   sholat_data: SholatDataMap;
@@ -62,6 +64,7 @@ interface MonthCalendarDaySummary {
 interface SessionPayload {
   role: "ustadzah" | "santri";
   id: string;
+  admin_id?: string;
   santri_id?: string;
   nama: string;
   email?: string;
@@ -586,19 +589,39 @@ async function ensureUstadzahProfile(
   }
 }
 
-async function getAdminSholatWindows(
+function shiftWibDateStr(baseTanggal: string, deltaDays: number): string {
+  try {
+    const dt = new Date(`${baseTanggal}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  } catch {
+    return baseTanggal;
+  }
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function normalizeUuid(val: unknown): string | null {
+  const s = String(val || "").trim();
+  return UUID_REGEX.test(s) ? s.toLowerCase() : null;
+}
+
+async function getAdminSholatWindowsWithMeta(
   admin: SupabaseClient,
   adminId: string,
-): Promise<SholatWindowsMap> {
+): Promise<{ windows: SholatWindowsMap; updatedAt: string | null }> {
   try {
     const { data, error } = await admin
       .from("admin_sholat_settings")
-      .select("sholat_windows")
+      .select("sholat_windows, updated_at")
       .eq("admin_id", adminId)
       .maybeSingle();
 
     if (!error && data?.sholat_windows) {
-      return normalizeSholatWindows(data.sholat_windows);
+      return {
+        windows: normalizeSholatWindows(data.sholat_windows),
+        updatedAt: (data.updated_at as string | null | undefined) || null,
+      };
     }
   } catch {
     // Fallback to auth metadata if table not migrated yet
@@ -608,13 +631,24 @@ async function getAdminSholatWindows(
     const { data: userRes } = await admin.auth.admin.getUserById(adminId);
     const metaWindows = userRes?.user?.user_metadata?.mutabaah_sholat_windows;
     if (metaWindows) {
-      return normalizeSholatWindows(metaWindows);
+      return {
+        windows: normalizeSholatWindows(metaWindows),
+        updatedAt: null,
+      };
     }
   } catch {
     // Fallback to defaults
   }
 
-  return cloneDefaultSholatWindows();
+  return { windows: cloneDefaultSholatWindows(), updatedAt: null };
+}
+
+async function getAdminSholatWindows(
+  admin: SupabaseClient,
+  adminId: string,
+): Promise<SholatWindowsMap> {
+  const meta = await getAdminSholatWindowsWithMeta(admin, adminId);
+  return meta.windows;
 }
 
 async function saveAdminSholatWindows(
@@ -918,10 +952,23 @@ Deno.serve(async (req: Request) => {
         email,
       });
 
+      let supabaseAccessToken: string | undefined;
+      try {
+        const authClient = createSupabaseAuthClient();
+        const { data: signInData } = await authClient.auth.signInWithPassword({
+          email,
+          password,
+        });
+        supabaseAccessToken = signInData?.session?.access_token;
+      } catch {
+        // Optional Realtime JWT
+      }
+
       return jsonResponse(req, {
         token,
         user: { role: "ustadzah", id: created.user.id, nama, email },
         mode: "supabase",
+        ...(supabaseAccessToken ? { supabase_access_token: supabaseAccessToken } : {}),
       });
     }
 
@@ -1003,6 +1050,9 @@ Deno.serve(async (req: Request) => {
           email: resolvedEmail,
         },
         mode: "supabase",
+        ...(authData.session?.access_token
+          ? { supabase_access_token: authData.session.access_token }
+          : {}),
       });
     }
 
@@ -1024,6 +1074,7 @@ Deno.serve(async (req: Request) => {
 
       let candidates: Array<{
         id: string;
+        admin_id?: string | null;
         nama_lengkap: string;
         kelas?: string | null;
         kamar?: string | null;
@@ -1034,14 +1085,14 @@ Deno.serve(async (req: Request) => {
 
       const primary = await admin
         .from("santri_accounts")
-        .select("id, nama_lengkap, kelas, kamar, kelas_kamar, pin_hash, is_active")
+        .select("id, admin_id, nama_lengkap, kelas, kamar, kelas_kamar, pin_hash, is_active")
         .eq("is_active", true)
         .ilike("nama_lengkap", namaPattern);
 
       if (primary.error && isMissingColumnError(primary.error)) {
         const fallback = await admin
           .from("santri_accounts")
-          .select("id, nama_lengkap, kelas_kamar, pin_hash, is_active")
+          .select("id, admin_id, nama_lengkap, kelas_kamar, pin_hash, is_active")
           .eq("is_active", true)
           .ilike("nama_lengkap", namaPattern);
         if (fallback.error) {
@@ -1100,6 +1151,7 @@ Deno.serve(async (req: Request) => {
       const token = signSessionToken({
         role: "santri",
         id: matched.id,
+        admin_id: matched.admin_id || undefined,
         nama: matched.nama_lengkap,
         kelas: kk.kelas,
         kamar: kk.kamar,
@@ -1111,6 +1163,7 @@ Deno.serve(async (req: Request) => {
         user: {
           role: "santri",
           id: matched.id,
+          admin_id: matched.admin_id || undefined,
           nama: matched.nama_lengkap,
           kelas: kk.kelas,
           kamar: kk.kamar,
@@ -1128,6 +1181,7 @@ Deno.serve(async (req: Request) => {
       if (auth.role === "santri") {
         let santri: {
           id: string;
+          admin_id?: string | null;
           nama_lengkap: string;
           kelas?: string | null;
           kamar?: string | null;
@@ -1137,14 +1191,14 @@ Deno.serve(async (req: Request) => {
 
         const primary = await admin
           .from("santri_accounts")
-          .select("id, nama_lengkap, kelas, kamar, kelas_kamar, is_active")
+          .select("id, admin_id, nama_lengkap, kelas, kamar, kelas_kamar, is_active")
           .eq("id", auth.id)
           .maybeSingle();
 
         if (primary.error && isMissingColumnError(primary.error)) {
           const fallback = await admin
             .from("santri_accounts")
-            .select("id, nama_lengkap, kelas_kamar, is_active")
+            .select("id, admin_id, nama_lengkap, kelas_kamar, is_active")
             .eq("id", auth.id)
             .maybeSingle();
           santri = fallback.data;
@@ -1165,6 +1219,7 @@ Deno.serve(async (req: Request) => {
           user: {
             role: "santri",
             id: santri.id,
+            admin_id: santri.admin_id || undefined,
             nama: santri.nama_lengkap,
             kelas: kk.kelas,
             kamar: kk.kamar,
@@ -1190,8 +1245,155 @@ Deno.serve(async (req: Request) => {
     }
 
     // ------------------------------------------------------------------------
-    // SANTRI DAILY LOGS
+    // SANTRI DELTA SYNC & DAILY LOGS (SCOPED STRICTLY TO santri_id)
     // ------------------------------------------------------------------------
+    if (method === "GET" && route === "/santri/sync/delta") {
+      const check = await authenticateRequest(req, admin, "santri");
+      if (!check.ok) return check.response;
+
+      const santriId = check.auth.id;
+      const wib = getWibInfo();
+      const rawMode = String(url.searchParams.get("mode") || "").trim().toLowerCase();
+      const sinceParam = String(url.searchParams.get("since") || "").trim();
+      const sinceDate = sinceParam ? new Date(sinceParam) : null;
+      const hasValidSince = Boolean(sinceDate && !Number.isNaN(sinceDate.getTime()));
+      const mode: "full" | "delta" =
+        rawMode === "full" || !hasValidSince ? "full" : "delta";
+      const windowDays = Math.min(90, Math.max(7, Number(url.searchParams.get("windowDays")) || 30));
+      const limit = Math.min(150, Math.max(1, Number(url.searchParams.get("limit")) || 60));
+
+      let santriRow: {
+        id: string;
+        admin_id: string;
+        uuid?: string;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string;
+      } | null = null;
+
+      const sPrimary = await admin
+        .from("santri_accounts")
+        .select(
+          "id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at",
+        )
+        .eq("id", santriId)
+        .maybeSingle();
+
+      if (sPrimary.error && isMissingColumnError(sPrimary.error)) {
+        const sFallback = await admin
+          .from("santri_accounts")
+          .select(
+            "id, admin_id, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at",
+          )
+          .eq("id", santriId)
+          .maybeSingle();
+        santriRow = sFallback.data;
+      } else {
+        santriRow = sPrimary.data;
+      }
+
+      if (!santriRow || !santriRow.is_active) {
+        return jsonResponse(
+          req,
+          { error: "Akun santri tidak aktif atau telah dihapus." },
+          401,
+        );
+      }
+
+      const adminId = santriRow.admin_id;
+      const windowsMeta = adminId
+        ? await getAdminSholatWindowsWithMeta(admin, adminId)
+        : { windows: cloneDefaultSholatWindows(), updatedAt: null };
+
+      const minTanggal = shiftWibDateStr(wib.tanggal, -(windowDays - 1));
+      const sinceIso = hasValidSince ? sinceDate!.toISOString() : "";
+
+      const runLogQuery = async (withExtraCols: boolean) => {
+        const cols = withExtraCols
+          ? "id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags"
+          : "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags";
+        let q = admin.from("daily_logs").select(cols).eq("santri_id", santriId);
+        if (mode === "delta") {
+          q = q
+            .gte("updated_at", sinceIso)
+            .order("updated_at", { ascending: true })
+            .limit(limit);
+        } else {
+          q = q
+            .gte("tanggal", minTanggal)
+            .order("tanggal", { ascending: false })
+            .limit(limit);
+        }
+        return await q;
+      };
+
+      let logItems: DailyLogRow[] = [];
+      const lPrimary = await runLogQuery(true);
+      if (lPrimary.error && isMissingColumnError(lPrimary.error)) {
+        const lFallback = await runLogQuery(false);
+        if (lFallback.error) {
+          return jsonResponse(req, { error: "Gagal sinkronisasi laporan santri." }, 500);
+        }
+        logItems = ((lFallback.data || []) as DailyLogRow[]).map((r) => ({
+          ...r,
+          admin_id: adminId,
+          uuid: r.uuid || r.id,
+        }));
+      } else if (lPrimary.error) {
+        return jsonResponse(req, { error: "Gagal sinkronisasi laporan santri." }, 500);
+      } else {
+        logItems = (lPrimary.data || []) as DailyLogRow[];
+      }
+
+      const kk = splitKelasKamar(santriRow);
+      let maxUpdatedMs = new Date(wib.iso).getTime();
+      const allTimestamps: string[] = [
+        ...(santriRow.updated_at ? [santriRow.updated_at] : []),
+        ...(windowsMeta.updatedAt ? [windowsMeta.updatedAt] : []),
+        ...logItems.map((l) => l.updated_at),
+      ];
+      let latestRecordMs = 0;
+      for (const ts of allTimestamps) {
+        const t = new Date(ts).getTime();
+        if (!Number.isNaN(t) && t > latestRecordMs) latestRecordMs = t;
+      }
+      const deltaCursor =
+        latestRecordMs > 0 && latestRecordMs <= maxUpdatedMs
+          ? new Date(latestRecordMs).toISOString()
+          : wib.iso;
+
+      return jsonResponse(req, {
+        mode,
+        server_now_iso: wib.iso,
+        tanggal_wib_hari_ini: wib.tanggal,
+        jam_wib: wib.jam,
+        wib_minutes: wib.totalMinutes,
+        delta_cursor: deltaCursor,
+        admin_id: adminId || null,
+        santri: {
+          id: santriRow.id,
+          admin_id: adminId,
+          uuid: santriRow.uuid || santriRow.id,
+          nama_lengkap: santriRow.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          is_active: santriRow.is_active,
+          last_login_at: santriRow.last_login_at,
+          created_at: santriRow.created_at,
+          updated_at: santriRow.updated_at || santriRow.created_at,
+        },
+        log_items: logItems,
+        sholat_windows: windowsMeta.windows,
+        sholat_windows_updated_at: windowsMeta.updatedAt,
+      });
+    }
+
     if (method === "GET" && route === "/santri/today") {
       const check = await authenticateRequest(req, admin, "santri");
       if (!check.ok) return check.response;
@@ -1236,6 +1438,7 @@ Deno.serve(async (req: Request) => {
         jam_wib: wib.jam,
         wib_minutes: wib.totalMinutes,
         server_now_iso: wib.iso,
+        admin_id: adminId || null,
         sholat_windows: sholatWindows,
         log: (logRow as DailyLogRow | null) || null,
       });
@@ -1294,6 +1497,7 @@ Deno.serve(async (req: Request) => {
         : cloneDefaultSholatWindows();
 
       const body = await readJsonBody(req);
+      const clientUuid = normalizeUuid(body.uuid || body.client_mutation_id);
       const incomingSholat = (body.sholat_statuses || {}) as Partial<
         Record<SholatKey, SholatStatus>
       >;
@@ -1319,7 +1523,16 @@ Deno.serve(async (req: Request) => {
               return jsonResponse(
                 req,
                 {
-                  error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Jadwal melapor dimulai pukul ${formatMinutesToHHMM(win.startMinutes)} WIB.`,
+                  error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+                },
+                400,
+              );
+            }
+            if (wib.totalMinutes > win.endMinutes) {
+              return jsonResponse(
+                req,
+                {
+                  error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
                 },
                 400,
               );
@@ -1327,7 +1540,7 @@ Deno.serve(async (req: Request) => {
             sholatData[k] = {
               status,
               reported_at: wib.iso,
-              is_late_report: wib.totalMinutes > win.endMinutes,
+              is_late_report: false,
             };
           }
         }
@@ -1335,33 +1548,59 @@ Deno.serve(async (req: Request) => {
         if (Object.keys(sholatData).length === 0) {
           return jsonResponse(
             req,
-            { error: "Pilih minimal satu waktu sholat (Jamaah atau Munfarid)." },
+            { error: "Pilih minimal satu waktu sholat yang sedang dibuka (Jamaah atau Munfarid)." },
             400,
           );
         }
 
-        const newLog = {
+        const anomalyFlags = computeAnomalyFlags({
+          sholat_data: sholatData,
+          edit_count: 0,
+        });
+
+        const baseNewLog = {
           santri_id: santriId,
           tanggal: wib.tanggal,
           sholat_data: sholatData,
           submitted_at: wib.iso,
           updated_at: wib.iso,
           edit_count: 0,
-          anomaly_flags: computeAnomalyFlags({
-            sholat_data: sholatData,
-            edit_count: 0,
-          }),
+          anomaly_flags: anomalyFlags,
         };
 
-        const { data: inserted, error } = await admin
+        const primaryInsert = await admin
           .from("daily_logs")
-          .insert(newLog)
+          .upsert(
+            {
+              ...baseNewLog,
+              ...(santriState.adminId ? { admin_id: santriState.adminId } : {}),
+              ...(clientUuid ? { uuid: clientUuid } : {}),
+            },
+            { onConflict: "santri_id,tanggal" },
+          )
           .select(
-            "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+            "id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
           )
           .single();
 
-        if (error || !inserted) {
+        let savedInserted = primaryInsert.data as DailyLogRow | null;
+        if (primaryInsert.error && isMissingColumnError(primaryInsert.error)) {
+          const fallbackInsert = await admin
+            .from("daily_logs")
+            .upsert(baseNewLog, { onConflict: "santri_id,tanggal" })
+            .select(
+              "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+            )
+            .single();
+          if (fallbackInsert.error || !fallbackInsert.data) {
+            return jsonResponse(
+              req,
+              { error: "Gagal menyimpan laporan sholat." },
+              500,
+            );
+          }
+          savedInserted = fallbackInsert.data as DailyLogRow;
+        } else if (primaryInsert.error || !savedInserted) {
           return jsonResponse(
             req,
             { error: "Gagal menyimpan laporan sholat." },
@@ -1370,15 +1609,20 @@ Deno.serve(async (req: Request) => {
         }
 
         return jsonResponse(req, {
-          log: inserted,
+          log: {
+            ...savedInserted,
+            admin_id: savedInserted.admin_id || santriState.adminId || undefined,
+            uuid: savedInserted.uuid || savedInserted.id,
+          },
           server_now_iso: wib.iso,
           sholat_windows: sholatWindows,
         });
       }
 
-      // Existing log update: allow unfilled slots later in the day, enforce 20m edit lock
+      // Existing log update: allow unfilled slots strictly within their window, disallow editing already-reported slots (1x only)
       const auditEntries: Omit<AuditHistoryItem, "id">[] = [];
       const nextSholatData: SholatDataMap = { ...existing.sholat_data };
+      let hasChanges = false;
 
       for (const k of SHOLAT_KEYS) {
         const incoming = incomingSholat[k];
@@ -1390,7 +1634,16 @@ Deno.serve(async (req: Request) => {
             return jsonResponse(
               req,
               {
-                error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Jadwal melapor dimulai pukul ${formatMinutesToHHMM(win.startMinutes)} WIB.`,
+                error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+              },
+              400,
+            );
+          }
+          if (wib.totalMinutes > win.endMinutes) {
+            return jsonResponse(
+              req,
+              {
+                error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
               },
               400,
             );
@@ -1398,36 +1651,35 @@ Deno.serve(async (req: Request) => {
           nextSholatData[k] = {
             status: incoming,
             reported_at: wib.iso,
-            is_late_report: wib.totalMinutes > win.endMinutes,
+            is_late_report: false,
           };
+          hasChanges = true;
         } else if (
           prevSlot &&
           incoming &&
           VALID_SHOLAT_STATUSES.has(incoming) &&
           incoming !== prevSlot.status
         ) {
-          const slotElapsed = now.getTime() - new Date(prevSlot.reported_at).getTime();
-          if (slotElapsed > EDIT_WINDOW_MS) {
-            return jsonResponse(
-              req,
-              {
-                error: `Sholat ${k.toUpperCase()} sudah terkunci karena melewati batas edit 20 menit.`,
-              },
-              403,
-            );
-          }
-          nextSholatData[k] = {
-            ...prevSlot,
-            status: incoming,
-          };
-          auditEntries.push({
-            daily_log_id: existing.id,
-            field_changed: `sholat_${k}`,
-            old_value: prevSlot.status,
-            new_value: incoming,
-            changed_at: wib.iso,
-          });
+          return jsonResponse(
+            req,
+            {
+              error: `Laporan Sholat ${SHOLAT_LABELS[k]} sudah dikirim dan hanya dapat dilaporkan satu kali.`,
+            },
+            403,
+          );
         }
+      }
+
+      if (!hasChanges) {
+        return jsonResponse(req, {
+          log: {
+            ...existing,
+            admin_id: existing.admin_id || santriState.adminId || undefined,
+            uuid: existing.uuid || existing.id,
+          },
+          server_now_iso: wib.iso,
+          sholat_windows: sholatWindows,
+        });
       }
 
       const updatedEditCount =
@@ -1437,7 +1689,7 @@ Deno.serve(async (req: Request) => {
         edit_count: updatedEditCount,
       });
 
-      const { data: saved, error: updErr } = await admin
+      const primaryUpd = await admin
         .from("daily_logs")
         .update({
           sholat_data: nextSholatData,
@@ -1448,11 +1700,31 @@ Deno.serve(async (req: Request) => {
         .eq("id", existing.id)
         .eq("santri_id", santriId)
         .select(
-          "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+          "id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
         )
         .single();
 
-      if (updErr || !saved) {
+      let savedUpdated = primaryUpd.data as DailyLogRow | null;
+      if (primaryUpd.error && isMissingColumnError(primaryUpd.error)) {
+        const fallbackUpd = await admin
+          .from("daily_logs")
+          .update({
+            sholat_data: nextSholatData,
+            updated_at: wib.iso,
+            edit_count: updatedEditCount,
+            anomaly_flags: updatedFlags,
+          })
+          .eq("id", existing.id)
+          .eq("santri_id", santriId)
+          .select(
+            "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+          )
+          .single();
+        if (fallbackUpd.error || !fallbackUpd.data) {
+          return jsonResponse(req, { error: "Gagal memperbarui laporan." }, 500);
+        }
+        savedUpdated = fallbackUpd.data as DailyLogRow;
+      } else if (primaryUpd.error || !savedUpdated) {
         return jsonResponse(req, { error: "Gagal memperbarui laporan." }, 500);
       }
 
@@ -1461,9 +1733,212 @@ Deno.serve(async (req: Request) => {
       }
 
       return jsonResponse(req, {
-        log: saved,
+        log: {
+          ...savedUpdated,
+          admin_id: savedUpdated.admin_id || santriState.adminId || undefined,
+          uuid: savedUpdated.uuid || savedUpdated.id,
+        },
         server_now_iso: wib.iso,
         sholat_windows: sholatWindows,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // USTADZAH (ADMIN): DELTA & INITIAL WINDOW SYNC (HEMAT EGRESS)
+    // ------------------------------------------------------------------------
+    if (method === "GET" && route === "/ustadzah/sync/delta") {
+      const check = await authenticateRequest(req, admin, "ustadzah");
+      if (!check.ok) return check.response;
+
+      const adminId = check.auth.id;
+      const wib = getWibInfo();
+      const rawMode = String(url.searchParams.get("mode") || "").trim().toLowerCase();
+      const sinceParam = String(url.searchParams.get("since") || "").trim();
+      const sinceDate = sinceParam ? new Date(sinceParam) : null;
+      const hasValidSince = Boolean(sinceDate && !Number.isNaN(sinceDate.getTime()));
+      const mode: "full" | "delta" =
+        rawMode === "full" || !hasValidSince ? "full" : "delta";
+      const windowDays = Math.min(90, Math.max(7, Number(url.searchParams.get("windowDays")) || 45));
+      const limit = Math.min(250, Math.max(1, Number(url.searchParams.get("limit")) || 180));
+      const sinceIso = hasValidSince ? sinceDate!.toISOString() : "";
+      const minTanggal = shiftWibDateStr(wib.tanggal, -(windowDays - 1));
+
+      const windowsMeta = await getAdminSholatWindowsWithMeta(admin, adminId);
+
+      // 1. Fetch santri rows (narrow columns)
+      type RawSantriDeltaRow = {
+        id: string;
+        admin_id: string;
+        uuid?: string | null;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        pin_encrypted?: string | null;
+        parent_pin_hash?: string | null;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string | null;
+      };
+
+      const runSantriQuery = async (withUpdatedCol: boolean) => {
+        const cols = withUpdatedCol
+          ? "id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, pin_encrypted, parent_pin_hash, is_active, last_login_at, created_at, updated_at"
+          : "id, admin_id, nama_lengkap, kelas_kamar, parent_pin_hash, is_active, last_login_at, created_at";
+        let q = admin.from("santri_accounts").select(cols).eq("admin_id", adminId);
+        if (withUpdatedCol && mode === "delta") {
+          q = q
+            .gte("updated_at", sinceIso)
+            .order("updated_at", { ascending: true })
+            .limit(limit);
+        } else {
+          q = q.order("nama_lengkap", { ascending: true }).limit(500);
+        }
+        return await q;
+      };
+
+      let santriRaw: RawSantriDeltaRow[] = [];
+      let santriHasUpdatedCol = true;
+      const sPrimary = await runSantriQuery(true);
+      if (sPrimary.error && isMissingColumnError(sPrimary.error)) {
+        santriHasUpdatedCol = false;
+        const sFallback = await runSantriQuery(false);
+        if (sFallback.error) {
+          return jsonResponse(req, { error: "Gagal sinkronisasi data santri." }, 500);
+        }
+        santriRaw = (sFallback.data || []) as RawSantriDeltaRow[];
+      } else if (sPrimary.error) {
+        return jsonResponse(req, { error: "Gagal sinkronisasi data santri." }, 500);
+      } else {
+        santriRaw = (sPrimary.data || []) as RawSantriDeltaRow[];
+      }
+
+      const santriItems = santriRaw.map((row) => {
+        const kk = splitKelasKamar(row);
+        const enc =
+          row.pin_encrypted ||
+          (row.parent_pin_hash?.startsWith("encv1:") ? row.parent_pin_hash : null);
+        return {
+          id: row.id,
+          admin_id: row.admin_id,
+          uuid: row.uuid || row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          has_credential_pin: Boolean(decryptCredentialPin(enc)),
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+          updated_at: row.updated_at || row.created_at,
+        };
+      });
+
+      // 2. Fetch daily_logs (filtered by admin_id if available, else owned santri IDs)
+      const runLogsByAdmin = async () => {
+        let q = admin
+          .from("daily_logs")
+          .select(
+            "id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+          )
+          .eq("admin_id", adminId);
+        if (mode === "delta") {
+          q = q
+            .gte("updated_at", sinceIso)
+            .order("updated_at", { ascending: true })
+            .limit(limit);
+        } else {
+          q = q
+            .gte("tanggal", minTanggal)
+            .order("tanggal", { ascending: false })
+            .limit(500);
+        }
+        return await q;
+      };
+
+      let logItems: DailyLogRow[] = [];
+      let usedAdminLogFilter = true;
+      const lPrimary = await runLogsByAdmin();
+      if (lPrimary.error && isMissingColumnError(lPrimary.error)) {
+        usedAdminLogFilter = false;
+        let ownedIds: string[] = [];
+        if (santriHasUpdatedCol && mode === "delta") {
+          const { data: idRows } = await admin
+            .from("santri_accounts")
+            .select("id")
+            .eq("admin_id", adminId);
+          ownedIds = (idRows || []).map((r) => String(r.id));
+        } else {
+          ownedIds = santriItems.map((s) => s.id);
+        }
+
+        if (ownedIds.length > 0) {
+          let lq = admin
+            .from("daily_logs")
+            .select(
+              "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+            )
+            .in("santri_id", ownedIds);
+          if (mode === "delta") {
+            lq = lq
+              .gte("updated_at", sinceIso)
+              .order("updated_at", { ascending: true })
+              .limit(limit);
+          } else {
+            lq = lq
+              .gte("tanggal", minTanggal)
+              .order("tanggal", { ascending: false })
+              .limit(500);
+          }
+          const lFallback = await lq;
+          if (lFallback.error) {
+            return jsonResponse(req, { error: "Gagal sinkronisasi laporan harian." }, 500);
+          }
+          logItems = ((lFallback.data || []) as DailyLogRow[]).map((r) => ({
+            ...r,
+            admin_id: adminId,
+            uuid: r.uuid || r.id,
+          }));
+        }
+      } else if (lPrimary.error) {
+        return jsonResponse(req, { error: "Gagal sinkronisasi laporan harian." }, 500);
+      } else {
+        logItems = (lPrimary.data || []) as DailyLogRow[];
+      }
+
+      const nowMs = new Date(wib.iso).getTime();
+      let latestMs = 0;
+      const tsList: string[] = [
+        ...(windowsMeta.updatedAt ? [windowsMeta.updatedAt] : []),
+        ...santriItems.map((s) => s.updated_at || s.created_at),
+        ...logItems.map((l) => l.updated_at),
+      ];
+      for (const ts of tsList) {
+        const ms = new Date(ts).getTime();
+        if (!Number.isNaN(ms) && ms > latestMs) latestMs = ms;
+      }
+      const deltaCursor =
+        latestMs > 0 && latestMs <= nowMs
+          ? new Date(latestMs).toISOString()
+          : wib.iso;
+
+      return jsonResponse(req, {
+        mode,
+        server_now_iso: wib.iso,
+        tanggal_wib_hari_ini: wib.tanggal,
+        delta_cursor: deltaCursor,
+        used_tenant_column: usedAdminLogFilter,
+        santri_items: santriItems,
+        log_items: logItems,
+        sholat_windows: windowsMeta.windows,
+        sholat_windows_updated_at: windowsMeta.updatedAt,
+        ...(mode === "full"
+          ? {
+              all_santri_ids: santriItems.map((s) => s.id),
+              active_santri_ids: santriItems.filter((s) => s.is_active).map((s) => s.id),
+            }
+          : {}),
       });
     }
 
@@ -1887,6 +2362,7 @@ Deno.serve(async (req: Request) => {
       const adminId = check.auth.id;
 
       const body = await readJsonBody(req);
+      const clientUuid = normalizeUuid(body.uuid || body.id);
       const nama_lengkap = String(body.nama_lengkap || "").trim();
       const kelas = String(body.kelas || "").trim();
       const kamar = String(body.kamar || "").trim();
@@ -1910,6 +2386,43 @@ Deno.serve(async (req: Request) => {
 
       await ensureUstadzahProfile(admin, adminId, check.auth.nama, check.auth.email);
 
+      // Idempotent retry check by uuid / id
+      if (clientUuid) {
+        const byUuid = await admin
+          .from("santri_accounts")
+          .select("id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at")
+          .eq("admin_id", adminId)
+          .or(`id.eq.${clientUuid},uuid.eq.${clientUuid}`)
+          .maybeSingle();
+
+        if (!byUuid.error && byUuid.data) {
+          const kk = splitKelasKamar(byUuid.data);
+          return jsonResponse(req, {
+            santri: {
+              id: byUuid.data.id,
+              admin_id: adminId,
+              uuid: byUuid.data.uuid || byUuid.data.id,
+              nama_lengkap: byUuid.data.nama_lengkap,
+              kelas: kk.kelas,
+              kamar: kk.kamar,
+              kelas_kamar: kk.kelas_kamar,
+              has_credential_pin: true,
+              is_active: byUuid.data.is_active,
+              last_login_at: byUuid.data.last_login_at,
+              created_at: byUuid.data.created_at,
+              updated_at: byUuid.data.updated_at || byUuid.data.created_at,
+            },
+            credential: {
+              id: byUuid.data.id,
+              nama_lengkap: byUuid.data.nama_lengkap,
+              kelas: kk.kelas,
+              kamar: kk.kamar,
+              pin_awal: pin,
+            },
+          });
+        }
+      }
+
       const { data: existingInRoom } = await admin
         .from("santri_accounts")
         .select("id")
@@ -1931,10 +2444,12 @@ Deno.serve(async (req: Request) => {
 
       let insertedId = "";
       let createdAt = nowIso;
+      let updatedAt = nowIso;
 
       const primary = await admin
         .from("santri_accounts")
         .insert({
+          ...(clientUuid ? { id: clientUuid, uuid: clientUuid } : {}),
           admin_id: adminId,
           nama_lengkap,
           kelas,
@@ -1946,13 +2461,14 @@ Deno.serve(async (req: Request) => {
           must_change_pin: false,
           is_active: true,
         })
-        .select("id, created_at")
+        .select("id, created_at, updated_at")
         .single();
 
       if (primary.error && isMissingColumnError(primary.error)) {
         const fallback = await admin
           .from("santri_accounts")
           .insert({
+            ...(clientUuid ? { id: clientUuid } : {}),
             admin_id: adminId,
             nama_lengkap,
             kelas_kamar,
@@ -1977,6 +2493,7 @@ Deno.serve(async (req: Request) => {
         }
         insertedId = fallback.data.id;
         createdAt = fallback.data.created_at;
+        updatedAt = createdAt;
       } else if (primary.error || !primary.data) {
         return jsonResponse(
           req,
@@ -1990,11 +2507,13 @@ Deno.serve(async (req: Request) => {
       } else {
         insertedId = primary.data.id;
         createdAt = primary.data.created_at;
+        updatedAt = (primary.data.updated_at as string | undefined) || createdAt;
       }
 
       const santri = {
         id: insertedId,
         admin_id: adminId,
+        uuid: clientUuid || insertedId,
         nama_lengkap,
         kelas,
         kamar,
@@ -2003,6 +2522,7 @@ Deno.serve(async (req: Request) => {
         is_active: true,
         last_login_at: null,
         created_at: createdAt,
+        updated_at: updatedAt,
       };
 
       return jsonResponse(req, {
@@ -2187,23 +2707,168 @@ Deno.serve(async (req: Request) => {
       const id = decodeURIComponent(toggleMatch[1]);
       const body = await readJsonBody(req);
       const isActive = Boolean(body.is_active);
+      const nowIso = new Date().toISOString();
 
-      const { data, error } = await admin
+      let row: {
+        id: string;
+        admin_id: string;
+        uuid?: string | null;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string | null;
+      } | null = null;
+
+      const primary = await admin
         .from("santri_accounts")
-        .update({ is_active: isActive })
+        .update({ is_active: isActive, updated_at: nowIso })
         .eq("id", id)
         .eq("admin_id", adminId)
-        .select("id")
-        .single();
+        .select("id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at")
+        .maybeSingle();
 
-      if (error || !data) {
+      if (primary.error && isMissingColumnError(primary.error)) {
+        const fallback = await admin
+          .from("santri_accounts")
+          .update({ is_active: isActive })
+          .eq("id", id)
+          .eq("admin_id", adminId)
+          .select("id, admin_id, nama_lengkap, kelas_kamar, is_active, last_login_at, created_at")
+          .maybeSingle();
+        row = fallback.data;
+      } else {
+        row = primary.data;
+      }
+
+      if (!row) {
         return jsonResponse(
           req,
           { error: "Santri tidak ditemukan di kamar Anda." },
           404,
         );
       }
-      return jsonResponse(req, { ok: true, is_active: isActive });
+
+      const kk = splitKelasKamar(row);
+      return jsonResponse(req, {
+        ok: true,
+        is_active: isActive,
+        santri: {
+          id: row.id,
+          admin_id: row.admin_id,
+          uuid: row.uuid || row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+          updated_at: row.updated_at || nowIso,
+        },
+      });
+    }
+
+    const pinMatch = /^\/ustadzah\/santri\/([^/]+)\/pin$/.exec(route);
+    if (method === "PATCH" && pinMatch) {
+      const check = await authenticateRequest(req, admin, "ustadzah");
+      if (!check.ok) return check.response;
+      const adminId = check.auth.id;
+      const id = decodeURIComponent(pinMatch[1]);
+      const body = await readJsonBody(req);
+      const pin = String(body.pin || "").trim();
+
+      if (!/^\d{4,6}$/.test(pin)) {
+        return jsonResponse(
+          req,
+          { error: "PIN baru harus berupa angka 4–6 digit." },
+          400,
+        );
+      }
+
+      const pin_hash = hashSecret(pin);
+      const pin_encrypted = encryptCredentialPin(pin);
+      const nowIso = new Date().toISOString();
+
+      let row: {
+        id: string;
+        admin_id: string;
+        uuid?: string | null;
+        nama_lengkap: string;
+        kelas?: string | null;
+        kamar?: string | null;
+        kelas_kamar: string;
+        is_active: boolean;
+        last_login_at: string | null;
+        created_at: string;
+        updated_at?: string | null;
+      } | null = null;
+
+      const primary = await admin
+        .from("santri_accounts")
+        .update({
+          pin_hash,
+          pin_encrypted,
+          parent_pin_hash: pin_encrypted,
+          updated_at: nowIso,
+        })
+        .eq("id", id)
+        .eq("admin_id", adminId)
+        .select("id, admin_id, uuid, nama_lengkap, kelas, kamar, kelas_kamar, is_active, last_login_at, created_at, updated_at")
+        .maybeSingle();
+
+      if (primary.error && isMissingColumnError(primary.error)) {
+        const fallback = await admin
+          .from("santri_accounts")
+          .update({
+            pin_hash,
+            parent_pin_hash: pin_encrypted,
+          })
+          .eq("id", id)
+          .eq("admin_id", adminId)
+          .select("id, admin_id, nama_lengkap, kelas_kamar, is_active, last_login_at, created_at")
+          .maybeSingle();
+        row = fallback.data;
+      } else {
+        row = primary.data;
+      }
+
+      if (!row) {
+        return jsonResponse(
+          req,
+          { error: "Santri tidak ditemukan di kamar Anda." },
+          404,
+        );
+      }
+
+      const kk = splitKelasKamar(row);
+      return jsonResponse(req, {
+        ok: true,
+        santri: {
+          id: row.id,
+          admin_id: row.admin_id,
+          uuid: row.uuid || row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          kelas_kamar: kk.kelas_kamar,
+          has_credential_pin: true,
+          is_active: row.is_active,
+          last_login_at: row.last_login_at,
+          created_at: row.created_at,
+          updated_at: row.updated_at || nowIso,
+        },
+        credential: {
+          id: row.id,
+          nama_lengkap: row.nama_lengkap,
+          kelas: kk.kelas,
+          kamar: kk.kamar,
+          pin_awal: pin,
+        },
+      });
     }
 
     const deleteMatch = /^\/ustadzah\/santri\/([^/]+)$/.exec(route);

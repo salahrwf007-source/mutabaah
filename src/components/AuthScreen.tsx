@@ -164,7 +164,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="app-shell relative z-10 min-h-screen bg-transparent flex flex-col justify-between">
+    <div className="app-shell relative z-10 min-h-dvh bg-transparent flex flex-col justify-between pt-safe pb-safe">
       <div className="flex justify-end px-4 pt-3 sm:px-6">
         <button
           type="button"
@@ -354,8 +354,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
       {/* SEPARATED ADMIN REGISTRATION MODAL (Locked by Admin Key Code) */}
       {showRegisterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="theme-modal-surface w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-safe-modal sm:p-4">
+          <div className="theme-modal-surface w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Daftar Akun Admin Baru</h2>

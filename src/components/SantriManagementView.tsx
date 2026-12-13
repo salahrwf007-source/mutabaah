@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
   Download,
+  KeyRound,
   Loader2,
   Search,
   Trash2,
@@ -13,14 +14,10 @@ import {
   UserX,
   X,
 } from 'lucide-react';
+import { useMutabaahSync } from '../hooks/useMutabaahSync';
 import {
-  createSingleSantri,
-  deleteSantriAccount,
   fetchSantriCredential,
-  fetchUstadzahSantriList,
   formatWibTime,
-  purgeAdminReportCaches,
-  toggleSantriActive,
 } from '../lib/api';
 import type { CreatedCredential } from '../lib/api';
 import { useBackHandler } from '../lib/backNavigation';
@@ -32,8 +29,6 @@ import {
 import type { SantriAccountRow } from '../types/ibadah';
 import { PullToRefresh } from './PullToRefresh';
 
-const SANTRI_LIST_CACHE_TTL_MS = 5 * 60 * 1000;
-
 interface SantriManagementViewProps {
   token: string | null;
   userId?: string;
@@ -42,23 +37,20 @@ interface SantriManagementViewProps {
 
 export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   token,
-  userId,
   onSantriChanged,
 }) => {
-  const cacheKey = `mutabaah_admin_santri_list_${userId || 'default'}`;
+  const {
+    snapshot,
+    syncNow,
+    queueCreateSantri,
+    queueToggleSantriActive,
+    queueUpdateSantriPin,
+    queueDeleteSantri,
+  } = useMutabaahSync();
   const directoryScrollRef = React.useRef<HTMLDivElement | null>(null);
 
-  const [santris, setSantris] = useState<SantriAccountRow[]>(() => {
-    try {
-      const raw = window.localStorage.getItem(`mutabaah_admin_santri_list_${userId || 'default'}`);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as { items?: SantriAccountRow[] };
-      return Array.isArray(parsed.items) ? parsed.items : [];
-    } catch {
-      return [];
-    }
-  });
-  const [loading, setLoading] = useState(() => santris.length === 0);
+  const santris = snapshot.santriList;
+  const loading = snapshot.isSyncing && santris.length === 0 && !snapshot.lastSyncedAt;
 
   const [namaLengkap, setNamaLengkap] = useState('');
   const [kelas, setKelas] = useState('');
@@ -82,6 +74,10 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
     filename: string;
   } | null>(null);
 
+  const [editPinTarget, setEditPinTarget] = useState<SantriAccountRow | null>(null);
+  const [newPinValue, setNewPinValue] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
+
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<SantriAccountRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -96,6 +92,10 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
       if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
       return null;
     });
+  });
+  useBackHandler(editPinTarget !== null, () => {
+    setEditPinTarget(null);
+    setNewPinValue('');
   });
   useBackHandler(confirmDeleteTarget !== null, () => setConfirmDeleteTarget(null));
 
@@ -168,59 +168,9 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
     }
   };
 
-  const loadSantris = useCallback(
-    async (force = false) => {
-      try {
-        const raw = window.localStorage.getItem(cacheKey);
-        if (raw) {
-          const parsed = JSON.parse(raw) as { items?: SantriAccountRow[]; cachedAt?: string };
-          if (Array.isArray(parsed.items)) {
-            setSantris(parsed.items);
-            const ts = parsed.cachedAt ? new Date(parsed.cachedAt).getTime() : 0;
-            if (!force && ts > 0 && Date.now() - ts < SANTRI_LIST_CACHE_TTL_MS) {
-              setLoading(false);
-              return;
-            }
-          }
-        }
-      } catch {
-        // Ignore cache parse error
-      }
-
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setLoading(false);
-        return;
-      }
-
-      setLoading((prev) => (santris.length === 0 ? true : prev));
-      try {
-        const res = await fetchUstadzahSantriList(token);
-        setSantris(res.items);
-        try {
-          window.localStorage.setItem(
-            cacheKey,
-            JSON.stringify({ items: res.items, cachedAt: new Date().toISOString() })
-          );
-        } catch {
-          // Ignore storage quota errors
-        }
-      } catch (err) {
-        if (santris.length === 0) {
-          setFeedback({
-            type: 'error',
-            text: err instanceof Error ? err.message : 'Gagal memuat akun santri.',
-          });
-        }
-      } finally {
-        setLoading(false);
-      }
-    },
-    [token, cacheKey, santris.length]
-  );
-
-  useEffect(() => {
-    void loadSantris(false);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const handleRefreshSantris = async () => {
+    await syncNow({ bypassCooldown: true, manual: true });
+  };
 
   const kelasOptions = useMemo(() => {
     const set = new Set<string>();
@@ -257,18 +207,21 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   const handleCreateSingle = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setFeedback({ type: 'error', text: 'Koneksi internet wajib aktif untuk mendaftarkan santri.' });
-      return;
-    }
     setCreating(true);
     try {
-      const res = await createSingleSantri(token, {
+      const res = await queueCreateSantri({
         nama_lengkap: namaLengkap,
         kelas,
         kamar,
         pin: pinLogin,
       });
+      if (!res.ok || !res.credential) {
+        setFeedback({
+          type: 'error',
+          text: res.error || 'Gagal menambahkan santri.',
+        });
+        return;
+      }
       setNamaLengkap('');
       setKelas('');
       setKamar('');
@@ -276,11 +229,11 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
       setActiveCredential(res.credential);
       setFeedback({
         type: 'success',
-        text: `Akun ${res.credential.nama_lengkap} berhasil dibuat.`,
+        text: res.queuedOffline
+          ? `Akun ${res.credential.nama_lengkap} disimpan di antrian lokal (offline) & akan dikirim otomatis saat online.`
+          : `Akun ${res.credential.nama_lengkap} berhasil dibuat.`,
       });
-      purgeAdminReportCaches(userId);
       onSantriChanged?.();
-      await loadSantris(true);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -293,6 +246,13 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
 
   const handleOpenCredentialCard = async (s: SantriAccountRow) => {
     setFeedback(null);
+    if (!snapshot.isOnline) {
+      setFeedback({
+        type: 'error',
+        text: 'Koneksi internet diperlukan untuk mengambil kartu PIN tersimpan.',
+      });
+      return;
+    }
     setLoadingCredId(s.id);
     try {
       const res = await fetchSantriCredential(token, s.id);
@@ -310,10 +270,15 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   const handleToggleActive = async (s: SantriAccountRow) => {
     setFeedback(null);
     try {
-      await toggleSantriActive(token, s.id, !s.is_active);
-      purgeAdminReportCaches(userId, s.is_active ? s.id : undefined);
+      const res = await queueToggleSantriActive(s.id, !s.is_active);
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: res.error || 'Gagal mengubah status aktif.',
+        });
+        return;
+      }
       onSantriChanged?.(s.is_active ? s.id : undefined);
-      await loadSantris(true);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -322,26 +287,64 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!confirmDeleteTarget) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setFeedback({ type: 'error', text: 'Koneksi internet wajib aktif untuk menghapus akun santri.' });
+  const handleSavePinChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editPinTarget) return;
+    const cleanPin = newPinValue.replace(/\D/g, '');
+    if (cleanPin.length < 4 || cleanPin.length > 6) {
+      setFeedback({ type: 'error', text: 'PIN wajib 4–6 digit angka.' });
       return;
     }
+    setSavingPin(true);
+    setFeedback(null);
+    try {
+      const targetName = editPinTarget.nama_lengkap;
+      const res = await queueUpdateSantriPin(editPinTarget.id, cleanPin);
+      if (!res.ok) {
+        setFeedback({ type: 'error', text: res.error || 'Gagal memperbarui PIN santri.' });
+        return;
+      }
+      setEditPinTarget(null);
+      setNewPinValue('');
+      setFeedback({
+        type: 'success',
+        text: res.queuedOffline
+          ? `Perubahan PIN ${targetName} disimpan di antrian lokal (offline).`
+          : `PIN login ${targetName} berhasil diperbarui.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal memperbarui PIN santri.',
+      });
+    } finally {
+      setSavingPin(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteTarget) return;
     setFeedback(null);
     setDeletingId(confirmDeleteTarget.id);
     try {
       const deletedId = confirmDeleteTarget.id;
       const deletedName = confirmDeleteTarget.nama_lengkap;
-      await deleteSantriAccount(token, deletedId);
-      purgeAdminReportCaches(userId, deletedId);
+      const res = await queueDeleteSantri(deletedId);
+      if (!res.ok) {
+        setFeedback({
+          type: 'error',
+          text: res.error || 'Gagal menghapus akun santri.',
+        });
+        return;
+      }
       onSantriChanged?.(deletedId);
       setConfirmDeleteTarget(null);
       setFeedback({
         type: 'success',
-        text: `Akun santri ${deletedName} beserta seluruh riwayat laporannya telah dihapus permanen.`,
+        text: res.queuedOffline
+          ? `Penghapusan akun ${deletedName} dijadwalkan di antrian lokal (offline).`
+          : `Akun santri ${deletedName} beserta seluruh riwayat laporannya telah dihapus permanen.`,
       });
-      await loadSantris(true);
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -353,7 +356,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
   };
 
   return (
-    <PullToRefresh onRefresh={() => loadSantris(true)}>
+    <PullToRefresh onRefresh={handleRefreshSantris}>
       <div className="space-y-4">
       {feedback && (
         <div
@@ -471,7 +474,7 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
       {showDirectoryModal && (
         <div className="fixed inset-0 z-40 flex flex-col bg-slate-50">
           {/* Top Bar: Hanya Judul "Data semua santri" */}
-          <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6">
+          <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6 pt-safe">
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
                 Data semua santri
@@ -540,10 +543,10 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
           </div>
 
           {/* Unified Santri List */}
-          <div ref={directoryScrollRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+          <div ref={directoryScrollRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 pb-safe">
             <PullToRefresh
               scrollContainerRef={directoryScrollRef}
-              onRefresh={() => loadSantris(true)}
+              onRefresh={handleRefreshSantris}
             >
               <div className="mx-auto max-w-6xl space-y-3">
               {feedback && (
@@ -616,6 +619,18 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
 
                             <button
                               type="button"
+                              onClick={() => {
+                                setEditPinTarget(s);
+                                setNewPinValue('');
+                              }}
+                              className="min-h-[42px] inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                              <KeyRound className="h-3.5 w-3.5 text-emerald-600" />
+                              Ubah PIN
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => handleToggleActive(s)}
                               className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium ${
                                 s.is_active
@@ -684,6 +699,17 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
                                   </button>
                                   <button
                                     type="button"
+                                    onClick={() => {
+                                      setEditPinTarget(s);
+                                      setNewPinValue('');
+                                    }}
+                                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                  >
+                                    <KeyRound className="h-3.5 w-3.5 text-emerald-600" />
+                                    PIN
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={() => handleToggleActive(s)}
                                     className={`inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 text-xs font-medium ${
                                       s.is_active
@@ -720,8 +746,8 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
 
       {/* Credential Card Modal (PNG Download / Share) */}
       {activeCredential && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-safe-modal sm:p-4">
+          <div className="flex max-h-full sm:max-h-[90dvh] w-full max-w-md flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 shrink-0">
               <h3 className="text-base font-bold text-slate-900">Kartu Kredensial Login Santri</h3>
               <button
@@ -825,9 +851,81 @@ export const SantriManagementView: React.FC<SantriManagementViewProps> = ({
         </div>
       )}
 
+      {/* Ubah PIN Modal */}
+      {editPinTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-safe-modal sm:p-4">
+          <form
+            onSubmit={handleSavePinChange}
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <KeyRound className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Ubah PIN Login</h3>
+                  <p className="text-xs text-slate-500">{editPinTarget.nama_lengkap}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditPinTarget(null);
+                  setNewPinValue('');
+                }}
+                className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                PIN Baru (4–6 digit angka)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="\d{4,6}"
+                maxLength={6}
+                value={newPinValue}
+                onChange={(e) => setNewPinValue(e.target.value.replace(/\D/g, ''))}
+                placeholder="Masukkan PIN baru"
+                className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 font-mono text-sm focus:border-emerald-600 focus:outline-none"
+                autoFocus
+                required
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingPin}
+                onClick={() => {
+                  setEditPinTarget(null);
+                  setNewPinValue('');
+                }}
+                className="min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingPin}
+                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {savingPin && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Simpan PIN
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Delete Confirmation Modal */}
       {confirmDeleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-safe-modal sm:p-4">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700">
