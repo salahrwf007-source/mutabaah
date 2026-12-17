@@ -8,7 +8,10 @@ import type {
   DailyLogRow,
   DeltaSyncAdminResponse,
   DeltaSyncSantriResponse,
+  HaidEndSlot,
+  HaidPeriodRow,
   MonthCalendarDaySummary,
+  PrayerLocationConfig,
   RegisterAdminResponse,
   SantriAccountRow,
   ServerClockInfo,
@@ -165,7 +168,9 @@ export async function fetchSantriToday(token?: string | null): Promise<{
   server_now_iso: string;
   admin_id?: string | null;
   sholat_windows?: SholatWindowsMap;
+  location_config?: PrayerLocationConfig | null;
   log: DailyLogRow | null;
+  haid_periods?: HaidPeriodRow[];
 }> {
   return apiRequest('/api/santri/today', {}, token);
 }
@@ -178,10 +183,17 @@ export async function fetchSantriHistory(
 
 export async function fetchSantriSyncDelta(
   token: string | null | undefined,
-  params: { mode?: 'full' | 'delta'; since?: string | null; windowDays?: number; limit?: number }
+  params: {
+    mode?: 'full' | 'delta';
+    since?: string | null;
+    scope?: 'today' | 'history';
+    windowDays?: number;
+    limit?: number;
+  }
 ): Promise<DeltaSyncSantriResponse> {
   const qs = new URLSearchParams();
   qs.set('mode', params.mode || (params.since ? 'delta' : 'full'));
+  if (params.scope) qs.set('scope', params.scope);
   if (params.since) qs.set('since', params.since);
   if (params.windowDays) qs.set('windowDays', String(params.windowDays));
   if (params.limit) qs.set('limit', String(params.limit));
@@ -194,12 +206,96 @@ export async function saveSantriDailyLog(
     sholat_statuses: Partial<Record<SholatKey, SholatStatus>>;
     uuid?: string;
     client_mutation_id?: string;
+    location_config?: PrayerLocationConfig | null;
   }
-): Promise<{ log: DailyLogRow; server_now_iso: string; sholat_windows?: SholatWindowsMap }> {
+): Promise<{
+  log: DailyLogRow;
+  server_now_iso: string;
+  sholat_windows?: SholatWindowsMap;
+  location_config?: PrayerLocationConfig | null;
+}> {
   return apiRequest(
     '/api/santri/daily-log',
     {
       method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export async function startSantriHaid(
+  token: string | null | undefined,
+  payload: { start_slot: SholatKey; note?: string; location_config?: PrayerLocationConfig | null }
+): Promise<{ period: HaidPeriodRow; server_now_iso: string }> {
+  return apiRequest(
+    '/api/santri/haid/start',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export async function endSantriHaid(
+  token: string | null | undefined,
+  payload: { end_slot: HaidEndSlot; note?: string; location_config?: PrayerLocationConfig | null }
+): Promise<{ period: HaidPeriodRow; server_now_iso: string }> {
+  return apiRequest(
+    '/api/santri/haid/end',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export async function fetchUstadzahHaidPeriods(
+  token?: string | null
+): Promise<{ items: HaidPeriodRow[]; table_ready?: boolean }> {
+  return apiRequest('/api/ustadzah/haid', {}, token);
+}
+
+export async function startUstadzahSantriHaid(
+  token: string | null | undefined,
+  payload: { santri_id: string; start_date?: string; start_slot: SholatKey; note?: string }
+): Promise<{ period: HaidPeriodRow; server_now_iso: string }> {
+  return apiRequest(
+    '/api/ustadzah/haid/start',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export async function endUstadzahSantriHaid(
+  token: string | null | undefined,
+  periodId: string,
+  payload: { end_date?: string; end_slot: HaidEndSlot; note?: string }
+): Promise<{ period: HaidPeriodRow; server_now_iso: string }> {
+  return apiRequest(
+    `/api/ustadzah/haid/${encodeURIComponent(periodId)}/end`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+    token
+  );
+}
+
+export async function cancelUstadzahSantriHaid(
+  token: string | null | undefined,
+  periodId: string,
+  payload: { cancel_reason?: string }
+): Promise<{ period: HaidPeriodRow; server_now_iso: string }> {
+  return apiRequest(
+    `/api/ustadzah/haid/${encodeURIComponent(periodId)}/cancel`,
+    {
+      method: 'PATCH',
       body: JSON.stringify(payload),
     },
     token
@@ -270,8 +366,8 @@ export async function fetchAdminSyncDelta(
 
 export async function fetchAdminSholatWindows(
   token?: string | null
-): Promise<{ sholat_windows: SholatWindowsMap }> {
-  return apiRequest<{ sholat_windows: SholatWindowsMap }>(
+): Promise<{ sholat_windows: SholatWindowsMap; location_config?: PrayerLocationConfig | null }> {
+  return apiRequest<{ sholat_windows: SholatWindowsMap; location_config?: PrayerLocationConfig | null }>(
     '/api/ustadzah/sholat-windows',
     {},
     token
@@ -280,13 +376,22 @@ export async function fetchAdminSholatWindows(
 
 export async function saveAdminSholatWindows(
   token: string | null | undefined,
-  sholatWindows: SholatWindowsMap
-): Promise<{ sholat_windows: SholatWindowsMap }> {
-  return apiRequest<{ sholat_windows: SholatWindowsMap }>(
+  payload:
+    | SholatWindowsMap
+    | { location_config: PrayerLocationConfig; sholat_windows?: SholatWindowsMap }
+): Promise<{ sholat_windows: SholatWindowsMap; location_config?: PrayerLocationConfig | null }> {
+  const body =
+    'location_config' in payload
+      ? {
+          location_config: payload.location_config,
+          ...(payload.sholat_windows ? { sholat_windows: payload.sholat_windows } : {}),
+        }
+      : { sholat_windows: payload };
+  return apiRequest<{ sholat_windows: SholatWindowsMap; location_config?: PrayerLocationConfig | null }>(
     '/api/ustadzah/sholat-windows',
     {
       method: 'PUT',
-      body: JSON.stringify({ sholat_windows: sholatWindows }),
+      body: JSON.stringify(body),
     },
     token
   );
@@ -337,6 +442,7 @@ export interface SantriFullReportResponse {
   };
   tanggal_wib_hari_ini: string;
   logs: DailyLogRow[];
+  haid_periods?: HaidPeriodRow[];
 }
 
 export async function fetchSantriFullReport(

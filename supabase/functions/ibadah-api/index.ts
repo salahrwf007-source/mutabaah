@@ -15,12 +15,38 @@ type SholatKey =
   | "isya"
   | "tahajud";
 
-type SholatStatus = "Jamaah" | "Munfarid";
+type SholatStatus = "Jamaah" | "Munfarid" | "Haid";
+type HaidEndSlot = SholatKey | "after_all";
+type HaidPeriodStatus = "active" | "completed" | "cancelled";
+
+interface HaidPeriodRow {
+  id: string;
+  admin_id?: string;
+  santri_id: string;
+  start_date: string;
+  start_slot: SholatKey;
+  end_date: string | null;
+  end_slot: HaidEndSlot | null;
+  status: HaidPeriodStatus;
+  note: string;
+  started_by_role: "santri" | "ustadzah";
+  ended_by_role: "santri" | "ustadzah" | null;
+  ended_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string;
+  created_at: string;
+  updated_at: string;
+}
 
 interface SholatSlotEntry {
   status: SholatStatus;
   reported_at: string;
   is_late_report: boolean;
+  city_name?: string;
+  tz_offset_hours?: number;
+  latitude?: number;
+  longitude?: number;
+  location_source?: "gps" | "city" | "pesantren";
 }
 
 type SholatDataMap = Partial<Record<SholatKey, SholatSlotEntry>>;
@@ -99,16 +125,294 @@ const SHOLAT_LABELS: Record<SholatKey, string> = {
 };
 
 const DEFAULT_SHOLAT_WINDOWS: SholatWindowsMap = {
-  subuh: { startMinutes: 4 * 60, endMinutes: 10 * 60 },
-  dhuha: { startMinutes: 6 * 60, endMinutes: 11 * 60 + 30 },
-  dzuhur: { startMinutes: 11 * 60 + 30, endMinutes: 16 * 60 },
-  ashar: { startMinutes: 14 * 60 + 45, endMinutes: 19 * 60 + 30 },
-  maghrib: { startMinutes: 17 * 60 + 30, endMinutes: 21 * 60 + 30 },
-  isya: { startMinutes: 18 * 60 + 45, endMinutes: 23 * 60 + 59 },
-  tahajud: { startMinutes: 1 * 60, endMinutes: 5 * 60 },
+  subuh: { startMinutes: 4 * 60 + 25, endMinutes: 5 * 60 + 48 },
+  dhuha: { startMinutes: 7 * 60, endMinutes: 11 * 60 },
+  dzuhur: { startMinutes: 11 * 60 + 50, endMinutes: 15 * 60 + 10 },
+  ashar: { startMinutes: 15 * 60 + 10, endMinutes: 17 * 60 + 55 },
+  maghrib: { startMinutes: 17 * 60 + 55, endMinutes: 19 * 60 + 8 },
+  isya: { startMinutes: 19 * 60 + 8, endMinutes: 23 * 60 + 59 },
+  tahajud: { startMinutes: 1 * 60, endMinutes: 4 * 60 + 25 },
 };
 
+interface PrayerLocationConfigServer {
+  latitude: number;
+  longitude: number;
+  city_name: string;
+  province?: string;
+  timezone: string;
+  tz_offset_hours: number;
+  minute_offset: number;
+  source: "gps" | "city" | "default";
+  schedule_mode?: "pesantren" | "daerah";
+  updated_at?: string;
+}
+
+const DEFAULT_PRAYER_LOCATION_SERVER: PrayerLocationConfigServer = {
+  latitude: -6.2088,
+  longitude: 106.8456,
+  city_name: "Jakarta",
+  province: "DKI Jakarta",
+  timezone: "Asia/Jakarta",
+  tz_offset_hours: 7,
+  minute_offset: 0,
+  source: "default",
+  schedule_mode: "pesantren",
+};
+
+function formatTzLabelServer(tzOffsetHours?: number | null): string {
+  if (tzOffsetHours === 8) return "WITA";
+  if (tzOffsetHours === 9) return "WIT";
+  return "WIB";
+}
+
+function distanceKmServer(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const avgLatRad = ((lat1 + lat2) / 2) * (Math.PI / 180);
+  const dLatKm = (lat1 - lat2) * 111.32;
+  const dLngKm = (lng1 - lng2) * 111.32 * Math.cos(avgLatRad);
+  return Math.hypot(dLatKm, dLngKm);
+}
+
+interface SlotRecordedLocationServer {
+  city_name: string;
+  tz_offset_hours: number;
+  latitude: number;
+  longitude: number;
+  location_source: "gps" | "city" | "pesantren";
+}
+
+function extractSlotLocationServer(
+  sholatData?: SholatDataMap | null,
+): SlotRecordedLocationServer | null {
+  if (!sholatData || typeof sholatData !== "object") return null;
+  let best: { ms: number; loc: SlotRecordedLocationServer } | null = null;
+  for (const k of SHOLAT_KEYS) {
+    const entry = sholatData[k];
+    if (
+      !entry ||
+      typeof entry.latitude !== "number" ||
+      typeof entry.longitude !== "number" ||
+      typeof entry.tz_offset_hours !== "number"
+    ) {
+      continue;
+    }
+    const ms = new Date(entry.reported_at || 0).getTime() || 0;
+    const loc: SlotRecordedLocationServer = {
+      city_name: (entry.city_name || "Indonesia").trim(),
+      tz_offset_hours: entry.tz_offset_hours,
+      latitude: entry.latitude,
+      longitude: entry.longitude,
+      location_source:
+        entry.location_source === "gps" ||
+        entry.location_source === "city" ||
+        entry.location_source === "pesantren"
+          ? entry.location_source
+          : "city",
+    };
+    if (!best || ms >= best.ms) {
+      best = { ms, loc };
+    }
+  }
+  return best?.loc || null;
+}
+
+function getClockInfoForTzOffsetServer(
+  tzOffsetHours: number,
+  now: Date = new Date(),
+): { tanggal: string; jam: string; totalMinutes: number; iso: string } {
+  const shifted = new Date(now.getTime() + tzOffsetHours * 3_600_000);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  const hh = shifted.getUTCHours();
+  const mm = shifted.getUTCMinutes();
+  return {
+    tanggal: `${year}-${month}-${day}`,
+    jam: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+    totalMinutes: hh * 60 + mm,
+    iso: now.toISOString(),
+  };
+}
+
+function sanitizePrayerLocationServer(raw: unknown): PrayerLocationConfigServer | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const lat = Number(obj.latitude);
+  const lng = Number(obj.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return null;
+  }
+  const tzRaw = Math.round(Number(obj.tz_offset_hours));
+  const isIndonesia = lat >= -12 && lat <= 7 && lng >= 94 && lng <= 142;
+  const inferredTz = isIndonesia
+    ? lng >= 125.5
+      ? 9
+      : lng >= 114.45
+        ? 8
+        : 7
+    : Math.max(-12, Math.min(14, Math.round(lng / 15)));
+  let tzOffsetHours = inferredTz;
+  if (Number.isFinite(tzRaw)) {
+    if (isIndonesia) {
+      if ((tzRaw === 7 || tzRaw === 8 || tzRaw === 9) && Math.abs(tzRaw - inferredTz) <= 1) {
+        tzOffsetHours = tzRaw;
+      }
+    } else if (tzRaw >= -12 && tzRaw <= 14 && Math.abs(tzRaw - inferredTz) <= 2) {
+      tzOffsetHours = tzRaw;
+    }
+  }
+  const timezone =
+    typeof obj.timezone === "string" && obj.timezone.trim()
+      ? obj.timezone.trim().slice(0, 60)
+      : tzOffsetHours === 9
+        ? "Asia/Jayapura"
+        : tzOffsetHours === 8
+          ? "Asia/Makassar"
+          : "Asia/Jakarta";
+  const cityName =
+    typeof obj.city_name === "string" && obj.city_name.trim()
+      ? obj.city_name.trim().slice(0, 80)
+      : "Indonesia";
+  const province =
+    typeof obj.province === "string" && obj.province.trim()
+      ? obj.province.trim().slice(0, 80)
+      : undefined;
+  const minOffsetRaw = Number(obj.minute_offset);
+  const minuteOffset = Number.isFinite(minOffsetRaw)
+    ? Math.max(-10, Math.min(10, Math.round(minOffsetRaw)))
+    : 0;
+  const source =
+    obj.source === "gps" || obj.source === "city" || obj.source === "default"
+      ? obj.source
+      : "city";
+  const scheduleMode: "pesantren" | "daerah" =
+    obj.schedule_mode === "daerah" ? "daerah" : "pesantren";
+  return {
+    latitude: Number(lat.toFixed(5)),
+    longitude: Number(lng.toFixed(5)),
+    city_name: cityName,
+    ...(province ? { province } : {}),
+    timezone,
+    tz_offset_hours: tzOffsetHours,
+    minute_offset: minuteOffset,
+    source,
+    schedule_mode: scheduleMode,
+    updated_at: typeof obj.updated_at === "string" ? obj.updated_at : new Date().toISOString(),
+  };
+}
+
+function computeKemenagWindowsServer(
+  tanggal: string,
+  loc: PrayerLocationConfigServer,
+): SholatWindowsMap {
+  const DEG2RAD = Math.PI / 180;
+  const RAD2DEG = 180 / Math.PI;
+  const dsin = (d: number) => Math.sin(d * DEG2RAD);
+  const dcos = (d: number) => Math.cos(d * DEG2RAD);
+  const dtan = (d: number) => Math.tan(d * DEG2RAD);
+  const darcsin = (x: number) => Math.asin(Math.max(-1, Math.min(1, x))) * RAD2DEG;
+  const darccos = (x: number) => Math.acos(Math.max(-1, Math.min(1, x))) * RAD2DEG;
+  const darctan2 = (y: number, x: number) => Math.atan2(y, x) * RAD2DEG;
+  const darccot = (x: number) => Math.atan(1 / x) * RAD2DEG;
+  const fixAngle = (a: number) => {
+    const r = a - 360 * Math.floor(a / 360);
+    return r < 0 ? r + 360 : r;
+  };
+  const fixHour = (h: number) => {
+    const r = h - 24 * Math.floor(h / 24);
+    return r < 0 ? r + 24 : r;
+  };
+
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal);
+  const now = new Date();
+  let y = m ? Number(m[1]) : now.getUTCFullYear();
+  let mo = m ? Number(m[2]) : now.getUTCMonth() + 1;
+  const d = m ? Number(m[3]) : now.getUTCDate();
+  if (mo <= 2) {
+    y -= 1;
+    mo += 12;
+  }
+  const A = Math.floor(y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const jd0 = Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (mo + 1)) + d + B - 1524.5;
+  const jd = jd0 - loc.longitude / (15 * 24);
+  const tzShift = loc.tz_offset_hours - loc.longitude / 15;
+  const extraOffset = Math.max(-10, Math.min(10, Math.round(loc.minute_offset || 0)));
+
+  const sunPos = (j: number) => {
+    const D = j - 2451545.0;
+    const g = fixAngle(357.529 + 0.98560028 * D);
+    const q = fixAngle(280.459 + 0.98564736 * D);
+    const L = fixAngle(q + 1.915 * dsin(g) + 0.02 * dsin(2 * g));
+    const e = 23.439 - 0.00000036 * D;
+    const RA = darctan2(dcos(e) * dsin(L), dcos(L)) / 15;
+    return { decl: darcsin(dsin(e) * dsin(L)), eqTime: q / 15 - fixHour(RA) };
+  };
+  const midDay = (tf: number) => fixHour(12 - sunPos(jd + tf).eqTime);
+  const sunAngle = (ang: number, tf: number, dir: "ccw" | "cw") => {
+    const { decl } = sunPos(jd + tf);
+    const noon = midDay(tf);
+    const ratio = Math.max(
+      -1,
+      Math.min(1, (-dsin(ang) - dsin(decl) * dsin(loc.latitude)) / (dcos(decl) * dcos(loc.latitude))),
+    );
+    const t = (1 / 15) * darccos(ratio);
+    return noon + (dir === "ccw" ? -t : t);
+  };
+  const asrTime = (tf: number) => {
+    const { decl } = sunPos(jd + tf);
+    const ang = -darccot(1 + dtan(Math.abs(loc.latitude - decl)));
+    return sunAngle(ang, tf, "cw");
+  };
+
+  let tFajr = 5 / 24;
+  let tSun = 6 / 24;
+  let tDhuhr = 12 / 24;
+  let tAsr = 15 / 24;
+  let tMag = 18 / 24;
+  let tIsha = 19 / 24;
+  for (let i = 0; i < 2; i++) {
+    tFajr = sunAngle(20, tFajr, "ccw") / 24;
+    tSun = sunAngle(0.833, tSun, "ccw") / 24;
+    tDhuhr = midDay(tDhuhr) / 24;
+    tAsr = asrTime(tAsr) / 24;
+    tMag = sunAngle(0.833, tMag, "cw") / 24;
+    tIsha = sunAngle(18, tIsha, "cw") / 24;
+  }
+
+  const toMin = (h: number, add: number) => Math.max(0, Math.min(1439, Math.round(fixHour(h) * 60 + add)));
+  const subuh = toMin(tFajr * 24 + tzShift, 2 + extraOffset);
+  const syuruq = Math.max(subuh + 30, toMin(tSun * 24 + tzShift, extraOffset));
+  const dzuhur = toMin(tDhuhr * 24 + tzShift, 2 + extraOffset);
+  const ashar = Math.max(dzuhur + 60, toMin(tAsr * 24 + tzShift, 2 + extraOffset));
+  const maghrib = Math.max(ashar + 60, toMin(tMag * 24 + tzShift, 2 + extraOffset));
+  const isya = Math.max(maghrib + 35, toMin(tIsha * 24 + tzShift, 2 + extraOffset));
+
+  return {
+    subuh: { startMinutes: subuh, endMinutes: syuruq },
+    dhuha: { startMinutes: 7 * 60, endMinutes: 11 * 60 },
+    dzuhur: { startMinutes: dzuhur, endMinutes: ashar },
+    ashar: { startMinutes: ashar, endMinutes: maghrib },
+    maghrib: { startMinutes: maghrib, endMinutes: isya },
+    isya: { startMinutes: isya, endMinutes: 23 * 60 + 59 },
+    tahajud: { startMinutes: 1 * 60, endMinutes: Math.max(2 * 60, subuh) },
+  };
+}
+
 const VALID_SHOLAT_STATUSES = new Set<string>(["Jamaah", "Munfarid"]);
+const VALID_SHOLAT_KEYS = new Set<string>(SHOLAT_KEYS);
+const VALID_HAID_END_SLOTS = new Set<string>([...SHOLAT_KEYS, "after_all"]);
+const HAID_CHRONO_INDEX: Record<string, number> = {
+  tahajud: 0,
+  subuh: 1,
+  dhuha: 2,
+  dzuhur: 3,
+  ashar: 4,
+  maghrib: 5,
+  isya: 6,
+  after_all: 7,
+};
+const HAID_SELECT_COLS =
+  "id, admin_id, santri_id, start_date, start_slot, end_date, end_slot, status, note, started_by_role, ended_by_role, ended_at, cancelled_at, cancel_reason, created_at, updated_at";
 
 // ============================================================================
 // ENVIRONMENT SECRETS (Server-side only via Deno.env.get)
@@ -609,7 +913,14 @@ function normalizeUuid(val: unknown): string | null {
 async function getAdminSholatWindowsWithMeta(
   admin: SupabaseClient,
   adminId: string,
-): Promise<{ windows: SholatWindowsMap; updatedAt: string | null }> {
+): Promise<{
+  windows: SholatWindowsMap;
+  locationConfig: PrayerLocationConfigServer;
+  updatedAt: string | null;
+}> {
+  let rawStored: Record<string, unknown> | null = null;
+  let updatedAt: string | null = null;
+
   try {
     const { data, error } = await admin
       .from("admin_sholat_settings")
@@ -617,30 +928,36 @@ async function getAdminSholatWindowsWithMeta(
       .eq("admin_id", adminId)
       .maybeSingle();
 
-    if (!error && data?.sholat_windows) {
-      return {
-        windows: normalizeSholatWindows(data.sholat_windows),
-        updatedAt: (data.updated_at as string | null | undefined) || null,
-      };
+    if (!error && data?.sholat_windows && typeof data.sholat_windows === "object") {
+      rawStored = data.sholat_windows as Record<string, unknown>;
+      updatedAt = (data.updated_at as string | null | undefined) || null;
     }
   } catch {
     // Fallback to auth metadata if table not migrated yet
   }
 
-  try {
-    const { data: userRes } = await admin.auth.admin.getUserById(adminId);
-    const metaWindows = userRes?.user?.user_metadata?.mutabaah_sholat_windows;
-    if (metaWindows) {
-      return {
-        windows: normalizeSholatWindows(metaWindows),
-        updatedAt: null,
-      };
+  if (!rawStored) {
+    try {
+      const { data: userRes } = await admin.auth.admin.getUserById(adminId);
+      const metaWindows = userRes?.user?.user_metadata?.mutabaah_sholat_windows;
+      if (metaWindows && typeof metaWindows === "object") {
+        rawStored = metaWindows as Record<string, unknown>;
+      }
+    } catch {
+      // Fallback to defaults
     }
-  } catch {
-    // Fallback to defaults
   }
 
-  return { windows: cloneDefaultSholatWindows(), updatedAt: null };
+  const savedLoc =
+    sanitizePrayerLocationServer(rawStored?._location) || DEFAULT_PRAYER_LOCATION_SERVER;
+  const localClock = getClockInfoForTzOffsetServer(savedLoc.tz_offset_hours);
+  const autoWindows = computeKemenagWindowsServer(localClock.tanggal, savedLoc);
+
+  return {
+    windows: autoWindows,
+    locationConfig: savedLoc,
+    updatedAt,
+  };
 }
 
 async function getAdminSholatWindows(
@@ -655,8 +972,19 @@ async function saveAdminSholatWindows(
   admin: SupabaseClient,
   adminId: string,
   windows: SholatWindowsMap,
-): Promise<SholatWindowsMap> {
-  const normalized = normalizeSholatWindows(windows);
+  locationConfig?: PrayerLocationConfigServer | null,
+): Promise<{ windows: SholatWindowsMap; locationConfig: PrayerLocationConfigServer }> {
+  const effectiveLoc = locationConfig || DEFAULT_PRAYER_LOCATION_SERVER;
+  const normalized = locationConfig
+    ? computeKemenagWindowsServer(
+        getClockInfoForTzOffsetServer(effectiveLoc.tz_offset_hours).tanggal,
+        effectiveLoc,
+      )
+    : normalizeSholatWindows(windows);
+  const payloadToStore = {
+    ...normalized,
+    _location: effectiveLoc,
+  };
   await ensureUstadzahProfile(admin, adminId);
 
   let tableSaved = false;
@@ -665,7 +993,7 @@ async function saveAdminSholatWindows(
   const { error: upsertErr } = await admin.from("admin_sholat_settings").upsert(
     {
       admin_id: adminId,
-      sholat_windows: normalized,
+      sholat_windows: payloadToStore,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "admin_id" },
@@ -680,7 +1008,7 @@ async function saveAdminSholatWindows(
     const { error: metaErr } = await admin.auth.admin.updateUserById(adminId, {
       user_metadata: {
         ...currentMeta,
-        mutabaah_sholat_windows: normalized,
+        mutabaah_sholat_windows: payloadToStore,
       },
     });
     if (!metaErr) {
@@ -691,9 +1019,10 @@ async function saveAdminSholatWindows(
   }
 
   if (!tableSaved && !metaSaved) {
-    throw new Error("Gagal menyimpan pengaturan jam ke Supabase.");
+    throw new Error("Gagal menyimpan pengaturan lokasi jadwal ke Supabase.");
   }
-  return normalized;
+
+  return { windows: normalized, locationConfig: effectiveLoc };
 }
 
 async function getActiveSantriAdminId(
@@ -1253,14 +1582,18 @@ Deno.serve(async (req: Request) => {
 
       const santriId = check.auth.id;
       const wib = getWibInfo();
+      const rawScope = String(url.searchParams.get("scope") || "today").trim().toLowerCase();
+      const todayOnly = rawScope !== "history";
       const rawMode = String(url.searchParams.get("mode") || "").trim().toLowerCase();
       const sinceParam = String(url.searchParams.get("since") || "").trim();
       const sinceDate = sinceParam ? new Date(sinceParam) : null;
       const hasValidSince = Boolean(sinceDate && !Number.isNaN(sinceDate.getTime()));
       const mode: "full" | "delta" =
-        rawMode === "full" || !hasValidSince ? "full" : "delta";
+        todayOnly || rawMode === "full" || !hasValidSince ? "full" : "delta";
       const windowDays = Math.min(90, Math.max(7, Number(url.searchParams.get("windowDays")) || 30));
-      const limit = Math.min(150, Math.max(1, Number(url.searchParams.get("limit")) || 60));
+      const limit = todayOnly
+        ? 1
+        : Math.min(150, Math.max(1, Number(url.searchParams.get("limit")) || 60));
 
       let santriRow: {
         id: string;
@@ -1308,7 +1641,11 @@ Deno.serve(async (req: Request) => {
       const adminId = santriRow.admin_id;
       const windowsMeta = adminId
         ? await getAdminSholatWindowsWithMeta(admin, adminId)
-        : { windows: cloneDefaultSholatWindows(), updatedAt: null };
+        : {
+            windows: computeKemenagWindowsServer(wib.tanggal, DEFAULT_PRAYER_LOCATION_SERVER),
+            locationConfig: DEFAULT_PRAYER_LOCATION_SERVER,
+            updatedAt: null,
+          };
 
       const minTanggal = shiftWibDateStr(wib.tanggal, -(windowDays - 1));
       const sinceIso = hasValidSince ? sinceDate!.toISOString() : "";
@@ -1318,7 +1655,9 @@ Deno.serve(async (req: Request) => {
           ? "id, admin_id, uuid, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags"
           : "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags";
         let q = admin.from("daily_logs").select(cols).eq("santri_id", santriId);
-        if (mode === "delta") {
+        if (todayOnly) {
+          q = q.gte("tanggal", wib.tanggal).order("tanggal", { ascending: false }).limit(2);
+        } else if (mode === "delta") {
           q = q
             .gte("updated_at", sinceIso)
             .order("updated_at", { ascending: true })
@@ -1350,12 +1689,39 @@ Deno.serve(async (req: Request) => {
         logItems = (lPrimary.data || []) as DailyLogRow[];
       }
 
+      let haidPeriods: HaidPeriodRow[] = [];
+      let haidQ = admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("santri_id", santriId);
+      if (todayOnly) {
+        // Ultra-lean egress: only pull active Haid OR a Haid period that ended today/tomorrow (WITA/WIT)
+        haidQ = haidQ
+          .or(`status.eq.active,end_date.gte.${wib.tanggal}`)
+          .order("start_date", { ascending: false })
+          .limit(3);
+      } else if (mode === "delta") {
+        haidQ = haidQ
+          .gte("updated_at", sinceIso)
+          .order("updated_at", { ascending: true })
+          .limit(60);
+      } else {
+        haidQ = haidQ.order("start_date", { ascending: false }).limit(60);
+      }
+      const haidRes = await haidQ;
+      if (!haidRes.error && Array.isArray(haidRes.data)) {
+        haidPeriods = (haidRes.data as HaidPeriodRow[]).filter(
+          (h) => !todayOnly || h.status !== "cancelled",
+        );
+      }
+
       const kk = splitKelasKamar(santriRow);
-      let maxUpdatedMs = new Date(wib.iso).getTime();
+      const maxUpdatedMs = new Date(wib.iso).getTime();
       const allTimestamps: string[] = [
         ...(santriRow.updated_at ? [santriRow.updated_at] : []),
         ...(windowsMeta.updatedAt ? [windowsMeta.updatedAt] : []),
         ...logItems.map((l) => l.updated_at),
+        ...haidPeriods.map((h) => h.updated_at),
       ];
       let latestRecordMs = 0;
       for (const ts of allTimestamps) {
@@ -1369,6 +1735,7 @@ Deno.serve(async (req: Request) => {
 
       return jsonResponse(req, {
         mode,
+        scope: todayOnly ? "today" : "history",
         server_now_iso: wib.iso,
         tanggal_wib_hari_ini: wib.tanggal,
         jam_wib: wib.jam,
@@ -1389,8 +1756,10 @@ Deno.serve(async (req: Request) => {
           updated_at: santriRow.updated_at || santriRow.created_at,
         },
         log_items: logItems,
+        haid_periods: haidPeriods,
         sholat_windows: windowsMeta.windows,
         sholat_windows_updated_at: windowsMeta.updatedAt,
+        location_config: windowsMeta.locationConfig,
       });
     }
 
@@ -1428,10 +1797,28 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, { error: "Gagal memuat laporan hari ini." }, 500);
       }
 
+      let haidPeriods: HaidPeriodRow[] = [];
+      const haidRes = await admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("santri_id", santriId)
+        .or(`status.eq.active,end_date.eq.${wib.tanggal}`)
+        .order("start_date", { ascending: false })
+        .limit(3);
+      if (!haidRes.error && Array.isArray(haidRes.data)) {
+        haidPeriods = (haidRes.data as HaidPeriodRow[]).filter(
+          (h) => h.status !== "cancelled",
+        );
+      }
+
       const adminId = sData.admin_id as string | undefined;
-      const sholatWindows = adminId
-        ? await getAdminSholatWindows(admin, adminId)
-        : cloneDefaultSholatWindows();
+      const windowsMeta = adminId
+        ? await getAdminSholatWindowsWithMeta(admin, adminId)
+        : {
+            windows: computeKemenagWindowsServer(wib.tanggal, DEFAULT_PRAYER_LOCATION_SERVER),
+            locationConfig: DEFAULT_PRAYER_LOCATION_SERVER,
+            updatedAt: null,
+          };
 
       return jsonResponse(req, {
         tanggal_wib: wib.tanggal,
@@ -1439,8 +1826,10 @@ Deno.serve(async (req: Request) => {
         wib_minutes: wib.totalMinutes,
         server_now_iso: wib.iso,
         admin_id: adminId || null,
-        sholat_windows: sholatWindows,
+        sholat_windows: windowsMeta.windows,
+        location_config: windowsMeta.locationConfig,
         log: (logRow as DailyLogRow | null) || null,
+        haid_periods: haidPeriods,
       });
     }
 
@@ -1492,11 +1881,32 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const sholatWindows = santriState.adminId
-        ? await getAdminSholatWindows(admin, santriState.adminId)
-        : cloneDefaultSholatWindows();
+      const adminWinMeta = santriState.adminId
+        ? await getAdminSholatWindowsWithMeta(admin, santriState.adminId)
+        : {
+            windows: computeKemenagWindowsServer(wib.tanggal, DEFAULT_PRAYER_LOCATION_SERVER),
+            locationConfig: DEFAULT_PRAYER_LOCATION_SERVER,
+            updatedAt: null,
+          };
 
       const body = await readJsonBody(req);
+      const adminScheduleMode: "pesantren" | "daerah" =
+        adminWinMeta.locationConfig.schedule_mode === "daerah" ? "daerah" : "pesantren";
+      const deviceLoc =
+        adminScheduleMode === "daerah"
+          ? sanitizePrayerLocationServer(body.location_config)
+          : null;
+      const effectiveLoc = deviceLoc || adminWinMeta.locationConfig;
+      const locationSource: "gps" | "city" | "pesantren" =
+        adminScheduleMode === "pesantren" || !deviceLoc
+          ? "pesantren"
+          : deviceLoc.source === "gps"
+            ? "gps"
+            : "city";
+      const localClock = getClockInfoForTzOffsetServer(effectiveLoc.tz_offset_hours, now);
+      const tzLabel = formatTzLabelServer(effectiveLoc.tz_offset_hours);
+      const sholatWindows = computeKemenagWindowsServer(localClock.tanggal, effectiveLoc);
+
       const clientUuid = normalizeUuid(body.uuid || body.client_mutation_id);
       const incomingSholat = (body.sholat_statuses || {}) as Partial<
         Record<SholatKey, SholatStatus>
@@ -1508,10 +1918,90 @@ Deno.serve(async (req: Request) => {
           "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
         )
         .eq("santri_id", santriId)
-        .eq("tanggal", wib.tanggal)
+        .eq("tanggal", localClock.tanggal)
         .maybeSingle();
 
       const existing = (existingData as DailyLogRow | null) || null;
+
+      let locationChangeAnomalyFlag: string | null = null;
+      if (adminScheduleMode === "daerah") {
+        if (existing) {
+          const prevDayLoc = extractSlotLocationServer(existing.sholat_data);
+          if (prevDayLoc) {
+            const movedTooFarSameDay =
+              effectiveLoc.tz_offset_hours !== prevDayLoc.tz_offset_hours ||
+              distanceKmServer(
+                effectiveLoc.latitude,
+                effectiveLoc.longitude,
+                prevDayLoc.latitude,
+                prevDayLoc.longitude,
+              ) > 50;
+            if (movedTooFarSameDay) {
+              return jsonResponse(
+                req,
+                {
+                  error: `Lokasi laporan hari ini sudah terkunci di ${prevDayLoc.city_name} (${formatTzLabelServer(prevDayLoc.tz_offset_hours)}). Perubahan lokasi baru berlaku besok.`,
+                },
+                400,
+              );
+            }
+          }
+        } else {
+          const { data: recentData } = await admin
+            .from("daily_logs")
+            .select(
+              "id, santri_id, tanggal, sholat_data, submitted_at, updated_at, edit_count, anomaly_flags",
+            )
+            .eq("santri_id", santriId)
+            .order("tanggal", { ascending: false })
+            .limit(2);
+          const recentLogs = (recentData as DailyLogRow[] | null) || [];
+          if (recentLogs.length > 0) {
+            const latestRecent = recentLogs[0];
+            const latestUpdatedMs = new Date(
+              latestRecent.updated_at || latestRecent.submitted_at || 0,
+            ).getTime();
+            const within24Hours =
+              !Number.isNaN(latestUpdatedMs) && now.getTime() - latestUpdatedMs < 24 * 3_600_000;
+            const prevLoc = within24Hours
+              ? extractSlotLocationServer(latestRecent.sholat_data)
+              : null;
+            if (prevLoc) {
+              const changedRegion =
+                effectiveLoc.tz_offset_hours !== prevLoc.tz_offset_hours ||
+                distanceKmServer(
+                  effectiveLoc.latitude,
+                  effectiveLoc.longitude,
+                  prevLoc.latitude,
+                  prevLoc.longitude,
+                ) > 80;
+              if (changedRegion) {
+                if (locationSource === "city") {
+                  return jsonResponse(
+                    req,
+                    {
+                      error:
+                        "Perubahan kota manual dibatasi 1x per 24 jam. Gunakan deteksi GPS asli jika Anda sedang berpindah daerah.",
+                    },
+                    400,
+                  );
+                }
+                if (locationSource === "gps") {
+                  locationChangeAnomalyFlag = `Perlu Dicek: Perubahan Lokasi (${prevLoc.city_name} ${formatTzLabelServer(prevLoc.tz_offset_hours)} → ${effectiveLoc.city_name} ${tzLabel})`;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      const slotLocationStamp = {
+        city_name: effectiveLoc.city_name,
+        tz_offset_hours: effectiveLoc.tz_offset_hours,
+        latitude: effectiveLoc.latitude,
+        longitude: effectiveLoc.longitude,
+        location_source: locationSource,
+      };
 
       if (!existing) {
         const sholatData: SholatDataMap = {};
@@ -1519,20 +2009,20 @@ Deno.serve(async (req: Request) => {
           const status = incomingSholat[k];
           if (status && VALID_SHOLAT_STATUSES.has(status)) {
             const win = sholatWindows[k];
-            if (wib.totalMinutes < win.startMinutes) {
+            if (localClock.totalMinutes < win.startMinutes) {
               return jsonResponse(
                 req,
                 {
-                  error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+                  error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor (${effectiveLoc.city_name}): ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} ${tzLabel}.`,
                 },
                 400,
               );
             }
-            if (wib.totalMinutes > win.endMinutes) {
+            if (localClock.totalMinutes > win.endMinutes) {
               return jsonResponse(
                 req,
                 {
-                  error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
+                  error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} ${tzLabel}) dan tercatat Tidak Melapor.`,
                 },
                 400,
               );
@@ -1541,6 +2031,7 @@ Deno.serve(async (req: Request) => {
               status,
               reported_at: wib.iso,
               is_late_report: false,
+              ...slotLocationStamp,
             };
           }
         }
@@ -1553,14 +2044,17 @@ Deno.serve(async (req: Request) => {
           );
         }
 
-        const anomalyFlags = computeAnomalyFlags({
+        const baseAnomalyFlags = computeAnomalyFlags({
           sholat_data: sholatData,
           edit_count: 0,
         });
+        const anomalyFlags = locationChangeAnomalyFlag
+          ? [...baseAnomalyFlags, locationChangeAnomalyFlag]
+          : baseAnomalyFlags;
 
         const baseNewLog = {
           santri_id: santriId,
-          tanggal: wib.tanggal,
+          tanggal: localClock.tanggal,
           sholat_data: sholatData,
           submitted_at: wib.iso,
           updated_at: wib.iso,
@@ -1616,6 +2110,7 @@ Deno.serve(async (req: Request) => {
           },
           server_now_iso: wib.iso,
           sholat_windows: sholatWindows,
+          location_config: adminWinMeta.locationConfig,
         });
       }
 
@@ -1630,20 +2125,20 @@ Deno.serve(async (req: Request) => {
         const win = sholatWindows[k];
 
         if (!prevSlot && incoming && VALID_SHOLAT_STATUSES.has(incoming)) {
-          if (wib.totalMinutes < win.startMinutes) {
+          if (localClock.totalMinutes < win.startMinutes) {
             return jsonResponse(
               req,
               {
-                error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+                error: `Belum waktunya melapor Sholat ${SHOLAT_LABELS[k]}. Rentang waktu melapor (${effectiveLoc.city_name}): ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} ${tzLabel}.`,
               },
               400,
             );
           }
-          if (wib.totalMinutes > win.endMinutes) {
+          if (localClock.totalMinutes > win.endMinutes) {
             return jsonResponse(
               req,
               {
-                error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
+                error: `Waktu melapor Sholat ${SHOLAT_LABELS[k]} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} ${tzLabel}) dan tercatat Tidak Melapor.`,
               },
               400,
             );
@@ -1652,6 +2147,7 @@ Deno.serve(async (req: Request) => {
             status: incoming,
             reported_at: wib.iso,
             is_late_report: false,
+            ...slotLocationStamp,
           };
           hasChanges = true;
         } else if (
@@ -1679,15 +2175,24 @@ Deno.serve(async (req: Request) => {
           },
           server_now_iso: wib.iso,
           sholat_windows: sholatWindows,
+          location_config: adminWinMeta.locationConfig,
         });
       }
 
       const updatedEditCount =
         existing.edit_count + (auditEntries.length > 0 ? 1 : 0);
-      const updatedFlags = computeAnomalyFlags({
-        sholat_data: nextSholatData,
-        edit_count: updatedEditCount,
-      });
+      const preservedLocationFlags = (existing.anomaly_flags || []).filter((f) =>
+        f.includes("Perubahan Lokasi"),
+      );
+      const updatedFlags = Array.from(
+        new Set([
+          ...computeAnomalyFlags({
+            sholat_data: nextSholatData,
+            edit_count: updatedEditCount,
+          }),
+          ...preservedLocationFlags,
+        ]),
+      );
 
       const primaryUpd = await admin
         .from("daily_logs")
@@ -1740,6 +2245,212 @@ Deno.serve(async (req: Request) => {
         },
         server_now_iso: wib.iso,
         sholat_windows: sholatWindows,
+        location_config: adminWinMeta.locationConfig,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // SANTRI: MODE UDZUR HAID MANDIRI (START & END)
+    // ------------------------------------------------------------------------
+    if (method === "POST" && route === "/santri/haid/start") {
+      const check = await authenticateRequest(req, admin, "santri");
+      if (!check.ok) return check.response;
+
+      const santriId = check.auth.id;
+      const now = new Date();
+      const wib = getWibInfo(now);
+      const santriState = await getActiveSantriAdminId(admin, santriId);
+      if (!santriState.active || !santriState.adminId) {
+        return jsonResponse(
+          req,
+          { error: "Akun santri tidak aktif atau telah dihapus." },
+          401,
+        );
+      }
+
+      const body = await readJsonBody(req);
+      const adminWinMeta = await getAdminSholatWindowsWithMeta(admin, santriState.adminId);
+      const isDaerah = adminWinMeta.locationConfig.schedule_mode === "daerah";
+      const deviceLoc = isDaerah ? sanitizePrayerLocationServer(body.location_config) : null;
+      const effectiveLoc = deviceLoc || adminWinMeta.locationConfig;
+      const localClock = getClockInfoForTzOffsetServer(effectiveLoc.tz_offset_hours, now);
+
+      const startSlot = String(body.start_slot || "").trim().toLowerCase();
+      if (!VALID_SHOLAT_KEYS.has(startSlot)) {
+        return jsonResponse(
+          req,
+          { error: "Waktu sholat mulai haid tidak valid." },
+          400,
+        );
+      }
+      const note = String(body.note || "").trim().slice(0, 200);
+
+      const activeCheck = await admin
+        .from("santri_haid_periods")
+        .select("id")
+        .eq("santri_id", santriId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (activeCheck.error) {
+        if (isMissingTableError(activeCheck.error)) {
+          return jsonResponse(
+            req,
+            {
+              error:
+                "Fitur udzur haid belum aktif di database. Jalankan SQL migrasi 003_haid_periods.sql di Supabase.",
+            },
+            503,
+          );
+        }
+        return jsonResponse(req, { error: "Gagal memeriksa status haid santri." }, 500);
+      }
+
+      if (activeCheck.data) {
+        return jsonResponse(
+          req,
+          { error: "Mode udzur haid saat ini sudah aktif." },
+          409,
+        );
+      }
+
+      const insertRes = await admin
+        .from("santri_haid_periods")
+        .insert({
+          admin_id: santriState.adminId,
+          santri_id: santriId,
+          start_date: localClock.tanggal,
+          start_slot: startSlot,
+          status: "active",
+          note,
+          started_by_role: "santri",
+          created_at: wib.iso,
+          updated_at: wib.iso,
+        })
+        .select(HAID_SELECT_COLS)
+        .single();
+
+      if (insertRes.error || !insertRes.data) {
+        return jsonResponse(
+          req,
+          { error: "Gagal mengaktifkan mode udzur haid." },
+          500,
+        );
+      }
+
+      return jsonResponse(
+        req,
+        {
+          period: insertRes.data as HaidPeriodRow,
+          server_now_iso: wib.iso,
+        },
+        201,
+      );
+    }
+
+    if (method === "POST" && route === "/santri/haid/end") {
+      const check = await authenticateRequest(req, admin, "santri");
+      if (!check.ok) return check.response;
+
+      const santriId = check.auth.id;
+      const now = new Date();
+      const wib = getWibInfo(now);
+      const santriState = await getActiveSantriAdminId(admin, santriId);
+      if (!santriState.active) {
+        return jsonResponse(
+          req,
+          { error: "Akun santri tidak aktif atau telah dihapus." },
+          401,
+        );
+      }
+
+      const body = await readJsonBody(req);
+      const adminWinMeta = santriState.adminId
+        ? await getAdminSholatWindowsWithMeta(admin, santriState.adminId)
+        : {
+            windows: computeKemenagWindowsServer(wib.tanggal, DEFAULT_PRAYER_LOCATION_SERVER),
+            locationConfig: DEFAULT_PRAYER_LOCATION_SERVER,
+            updatedAt: null,
+          };
+      const isDaerah = adminWinMeta.locationConfig.schedule_mode === "daerah";
+      const deviceLoc = isDaerah ? sanitizePrayerLocationServer(body.location_config) : null;
+      const effectiveLoc = deviceLoc || adminWinMeta.locationConfig;
+      const localClock = getClockInfoForTzOffsetServer(effectiveLoc.tz_offset_hours, now);
+
+      const endSlot = String(body.end_slot || "").trim().toLowerCase();
+      if (!VALID_HAID_END_SLOTS.has(endSlot)) {
+        return jsonResponse(
+          req,
+          { error: "Waktu sholat mulai suci tidak valid." },
+          400,
+        );
+      }
+      const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) : undefined;
+
+      const activeRes = await admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("santri_id", santriId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (activeRes.error) {
+        if (isMissingTableError(activeRes.error)) {
+          return jsonResponse(
+            req,
+            {
+              error:
+                "Fitur udzur haid belum aktif di database. Jalankan SQL migrasi 003_haid_periods.sql di Supabase.",
+            },
+            503,
+          );
+        }
+        return jsonResponse(req, { error: "Gagal memuat status haid aktif." }, 500);
+      }
+
+      const activePeriod = activeRes.data as HaidPeriodRow | null;
+      if (!activePeriod) {
+        return jsonResponse(
+          req,
+          { error: "Tidak ada mode udzur haid yang sedang aktif." },
+          404,
+        );
+      }
+
+      if (
+        activePeriod.start_date === localClock.tanggal &&
+        HAID_CHRONO_INDEX[endSlot] < HAID_CHRONO_INDEX[activePeriod.start_slot]
+      ) {
+        return jsonResponse(
+          req,
+          { error: "Waktu mulai suci tidak boleh lebih awal dari waktu mulai haid hari ini." },
+          400,
+        );
+      }
+
+      const updateRes = await admin
+        .from("santri_haid_periods")
+        .update({
+          end_date: localClock.tanggal,
+          end_slot: endSlot,
+          status: "completed",
+          ended_by_role: "santri",
+          ended_at: wib.iso,
+          updated_at: wib.iso,
+          ...(note !== undefined ? { note } : {}),
+        })
+        .eq("id", activePeriod.id)
+        .eq("santri_id", santriId)
+        .select(HAID_SELECT_COLS)
+        .single();
+
+      if (updateRes.error || !updateRes.data) {
+        return jsonResponse(req, { error: "Gagal menandai sudah suci." }, 500);
+      }
+
+      return jsonResponse(req, {
+        period: updateRes.data as HaidPeriodRow,
+        server_now_iso: wib.iso,
       });
     }
 
@@ -1907,12 +2618,33 @@ Deno.serve(async (req: Request) => {
         logItems = (lPrimary.data || []) as DailyLogRow[];
       }
 
+      let haidPeriods: HaidPeriodRow[] = [];
+      let haidAdminQ = admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("admin_id", adminId);
+      if (mode === "delta") {
+        haidAdminQ = haidAdminQ
+          .gte("updated_at", sinceIso)
+          .order("updated_at", { ascending: true })
+          .limit(limit);
+      } else {
+        haidAdminQ = haidAdminQ
+          .order("start_date", { ascending: false })
+          .limit(500);
+      }
+      const haidAdminRes = await haidAdminQ;
+      if (!haidAdminRes.error && Array.isArray(haidAdminRes.data)) {
+        haidPeriods = haidAdminRes.data as HaidPeriodRow[];
+      }
+
       const nowMs = new Date(wib.iso).getTime();
       let latestMs = 0;
       const tsList: string[] = [
         ...(windowsMeta.updatedAt ? [windowsMeta.updatedAt] : []),
         ...santriItems.map((s) => s.updated_at || s.created_at),
         ...logItems.map((l) => l.updated_at),
+        ...haidPeriods.map((h) => h.updated_at),
       ];
       for (const ts of tsList) {
         const ms = new Date(ts).getTime();
@@ -1931,8 +2663,10 @@ Deno.serve(async (req: Request) => {
         used_tenant_column: usedAdminLogFilter,
         santri_items: santriItems,
         log_items: logItems,
+        haid_periods: haidPeriods,
         sholat_windows: windowsMeta.windows,
         sholat_windows_updated_at: windowsMeta.updatedAt,
+        location_config: windowsMeta.locationConfig,
         ...(mode === "full"
           ? {
               all_santri_ids: santriItems.map((s) => s.id),
@@ -1943,32 +2677,327 @@ Deno.serve(async (req: Request) => {
     }
 
     // ------------------------------------------------------------------------
-    // USTADZAH (ADMIN): SHOLAT WINDOWS
+    // USTADZAH (ADMIN): PENGAWASAN & KONTROL UDZUR HAID SANTRI
+    // ------------------------------------------------------------------------
+    if (method === "GET" && route === "/ustadzah/haid") {
+      const check = await authenticateRequest(req, admin, "ustadzah");
+      if (!check.ok) return check.response;
+      const adminId = check.auth.id;
+
+      const { data, error } = await admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("admin_id", adminId)
+        .order("start_date", { ascending: false })
+        .limit(500);
+
+      if (error) {
+        if (isMissingTableError(error)) {
+          return jsonResponse(req, { items: [], table_ready: false });
+        }
+        return jsonResponse(req, { error: "Gagal memuat data udzur haid." }, 500);
+      }
+
+      return jsonResponse(req, {
+        items: (data || []) as HaidPeriodRow[],
+        table_ready: true,
+      });
+    }
+
+    if (method === "POST" && route === "/ustadzah/haid/start") {
+      const check = await authenticateRequest(req, admin, "ustadzah");
+      if (!check.ok) return check.response;
+      const adminId = check.auth.id;
+      const wib = getWibInfo();
+
+      const body = await readJsonBody(req);
+      const santriId = String(body.santri_id || "").trim();
+      const startDate = String(body.start_date || wib.tanggal).trim();
+      const startSlot = String(body.start_slot || "subuh").trim().toLowerCase();
+      const note = String(body.note || "").trim().slice(0, 200);
+
+      if (!santriId) {
+        return jsonResponse(req, { error: "ID santri wajib diisi." }, 400);
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || startDate > wib.tanggal) {
+        return jsonResponse(
+          req,
+          { error: "Tanggal mulai haid tidak valid atau melebihi hari ini." },
+          400,
+        );
+      }
+      if (!VALID_SHOLAT_KEYS.has(startSlot)) {
+        return jsonResponse(req, { error: "Waktu sholat mulai haid tidak valid." }, 400);
+      }
+
+      const { data: ownedSantri } = await admin
+        .from("santri_accounts")
+        .select("id")
+        .eq("id", santriId)
+        .eq("admin_id", adminId)
+        .maybeSingle();
+
+      if (!ownedSantri) {
+        return jsonResponse(
+          req,
+          { error: "Santri tidak ditemukan di kamar Anda." },
+          404,
+        );
+      }
+
+      const activeCheck = await admin
+        .from("santri_haid_periods")
+        .select("id")
+        .eq("santri_id", santriId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (activeCheck.error) {
+        if (isMissingTableError(activeCheck.error)) {
+          return jsonResponse(
+            req,
+            {
+              error:
+                "Tabel santri_haid_periods belum dibuat. Jalankan SQL migrasi 003_haid_periods.sql di Supabase.",
+            },
+            503,
+          );
+        }
+        return jsonResponse(req, { error: "Gagal memeriksa status haid santri." }, 500);
+      }
+      if (activeCheck.data) {
+        return jsonResponse(
+          req,
+          { error: "Santri tersebut sudah sedang dalam mode udzur haid." },
+          409,
+        );
+      }
+
+      const ins = await admin
+        .from("santri_haid_periods")
+        .insert({
+          admin_id: adminId,
+          santri_id: santriId,
+          start_date: startDate,
+          start_slot: startSlot,
+          status: "active",
+          note,
+          started_by_role: "ustadzah",
+          created_at: wib.iso,
+          updated_at: wib.iso,
+        })
+        .select(HAID_SELECT_COLS)
+        .single();
+
+      if (ins.error || !ins.data) {
+        return jsonResponse(req, { error: "Gagal mencatat mode udzur haid." }, 500);
+      }
+
+      return jsonResponse(req, { period: ins.data as HaidPeriodRow, server_now_iso: wib.iso }, 201);
+    }
+
+    const adminHaidEndMatch = /^\/ustadzah\/haid\/([^/]+)\/end$/.exec(route);
+    if (method === "PATCH" && adminHaidEndMatch) {
+      const check = await authenticateRequest(req, admin, "ustadzah");
+      if (!check.ok) return check.response;
+      const adminId = check.auth.id;
+      const periodId = decodeURIComponent(adminHaidEndMatch[1]);
+      const wib = getWibInfo();
+
+      const body = await readJsonBody(req);
+      const endDate = String(body.end_date || wib.tanggal).trim();
+      const endSlot = String(body.end_slot || "subuh").trim().toLowerCase();
+      const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) : undefined;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate > wib.tanggal) {
+        return jsonResponse(
+          req,
+          { error: "Tanggal suci tidak valid atau melebihi hari ini." },
+          400,
+        );
+      }
+      if (!VALID_HAID_END_SLOTS.has(endSlot)) {
+        return jsonResponse(req, { error: "Waktu sholat mulai suci tidak valid." }, 400);
+      }
+
+      const existingRes = await admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("id", periodId)
+        .eq("admin_id", adminId)
+        .maybeSingle();
+
+      if (existingRes.error) {
+        if (isMissingTableError(existingRes.error)) {
+          return jsonResponse(
+            req,
+            {
+              error:
+                "Tabel santri_haid_periods belum dibuat. Jalankan SQL migrasi 003_haid_periods.sql di Supabase.",
+            },
+            503,
+          );
+        }
+        return jsonResponse(req, { error: "Gagal memeriksa periode haid." }, 500);
+      }
+
+      const existing = existingRes.data as HaidPeriodRow | null;
+      if (!existing) {
+        return jsonResponse(req, { error: "Data haid tidak ditemukan di kamar Anda." }, 404);
+      }
+      if (existing.status === "cancelled") {
+        return jsonResponse(req, { error: "Periode haid ini sudah dibatalkan." }, 400);
+      }
+      if (endDate < existing.start_date) {
+        return jsonResponse(
+          req,
+          { error: "Tanggal suci tidak boleh lebih awal dari tanggal mulai haid." },
+          400,
+        );
+      }
+      if (
+        endDate === existing.start_date &&
+        HAID_CHRONO_INDEX[endSlot] < HAID_CHRONO_INDEX[existing.start_slot]
+      ) {
+        return jsonResponse(
+          req,
+          { error: "Waktu mulai suci tidak boleh lebih awal dari waktu mulai haid." },
+          400,
+        );
+      }
+
+      const upd = await admin
+        .from("santri_haid_periods")
+        .update({
+          end_date: endDate,
+          end_slot: endSlot,
+          status: "completed",
+          ended_by_role: "ustadzah",
+          ended_at: wib.iso,
+          updated_at: wib.iso,
+          ...(note !== undefined ? { note } : {}),
+        })
+        .eq("id", periodId)
+        .eq("admin_id", adminId)
+        .select(HAID_SELECT_COLS)
+        .single();
+
+      if (upd.error || !upd.data) {
+        return jsonResponse(req, { error: "Gagal menandai santri sudah suci." }, 500);
+      }
+
+      return jsonResponse(req, { period: upd.data as HaidPeriodRow, server_now_iso: wib.iso });
+    }
+
+    const adminHaidCancelMatch = /^\/ustadzah\/haid\/([^/]+)\/cancel$/.exec(route);
+    if (method === "PATCH" && adminHaidCancelMatch) {
+      const check = await authenticateRequest(req, admin, "ustadzah");
+      if (!check.ok) return check.response;
+      const adminId = check.auth.id;
+      const periodId = decodeURIComponent(adminHaidCancelMatch[1]);
+      const wib = getWibInfo();
+
+      const body = await readJsonBody(req);
+      const cancelReason = String(body.cancel_reason || "Dibatalkan oleh Ustadzah")
+        .trim()
+        .slice(0, 200);
+
+      const existingRes = await admin
+        .from("santri_haid_periods")
+        .select("id, status")
+        .eq("id", periodId)
+        .eq("admin_id", adminId)
+        .maybeSingle();
+
+      if (existingRes.error) {
+        if (isMissingTableError(existingRes.error)) {
+          return jsonResponse(
+            req,
+            {
+              error:
+                "Tabel santri_haid_periods belum dibuat. Jalankan SQL migrasi 003_haid_periods.sql di Supabase.",
+            },
+            503,
+          );
+        }
+        return jsonResponse(req, { error: "Gagal memeriksa periode haid." }, 500);
+      }
+      if (!existingRes.data) {
+        return jsonResponse(req, { error: "Data haid tidak ditemukan di kamar Anda." }, 404);
+      }
+
+      const upd = await admin
+        .from("santri_haid_periods")
+        .update({
+          status: "cancelled",
+          cancelled_at: wib.iso,
+          cancel_reason: cancelReason,
+          updated_at: wib.iso,
+        })
+        .eq("id", periodId)
+        .eq("admin_id", adminId)
+        .select(HAID_SELECT_COLS)
+        .single();
+
+      if (upd.error || !upd.data) {
+        return jsonResponse(req, { error: "Gagal membatalkan status haid." }, 500);
+      }
+
+      return jsonResponse(req, { period: upd.data as HaidPeriodRow, server_now_iso: wib.iso });
+    }
+
+    // ------------------------------------------------------------------------
+    // USTADZAH (ADMIN): LOKASI & JADWAL SHOLAT OTOMATIS
     // ------------------------------------------------------------------------
     if (method === "GET" && route === "/ustadzah/sholat-windows") {
       const check = await authenticateRequest(req, admin, "ustadzah");
       if (!check.ok) return check.response;
-      const windows = await getAdminSholatWindows(admin, check.auth.id);
-      return jsonResponse(req, { sholat_windows: windows });
+      const meta = await getAdminSholatWindowsWithMeta(admin, check.auth.id);
+      return jsonResponse(req, {
+        sholat_windows: meta.windows,
+        location_config: meta.locationConfig,
+      });
     }
 
     if (method === "PUT" && route === "/ustadzah/sholat-windows") {
       const check = await authenticateRequest(req, admin, "ustadzah");
       if (!check.ok) return check.response;
       const body = await readJsonBody(req);
+      const locConfig = sanitizePrayerLocationServer(body.location_config);
+      if (locConfig) {
+        const saved = await saveAdminSholatWindows(
+          admin,
+          check.auth.id,
+          DEFAULT_SHOLAT_WINDOWS,
+          locConfig,
+        );
+        return jsonResponse(req, {
+          sholat_windows: saved.windows,
+          location_config: saved.locationConfig,
+        });
+      }
       const sanitized = sanitizeSholatWindowsStrict(body.sholat_windows);
       if (!sanitized) {
         return jsonResponse(
           req,
           {
             error:
-              "Jadwal tidak valid. Pastikan jam mulai lebih awal daripada batas akhir (00:00 - 23:59 WIB) untuk semua 7 waktu sholat.",
+              "Data lokasi atau jadwal tidak valid. Pilih kota atau deteksi GPS terlebih dahulu.",
           },
           400,
         );
       }
-      const saved = await saveAdminSholatWindows(admin, check.auth.id, sanitized);
-      return jsonResponse(req, { sholat_windows: saved });
+      const prevMeta = await getAdminSholatWindowsWithMeta(admin, check.auth.id);
+      const saved = await saveAdminSholatWindows(
+        admin,
+        check.auth.id,
+        sanitized,
+        prevMeta.locationConfig,
+      );
+      return jsonResponse(req, {
+        sholat_windows: saved.windows,
+        location_config: saved.locationConfig,
+      });
     }
 
     // ------------------------------------------------------------------------
@@ -2682,6 +3711,18 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      let santriHaidPeriods: HaidPeriodRow[] = [];
+      const haidListRes = await admin
+        .from("santri_haid_periods")
+        .select(HAID_SELECT_COLS)
+        .eq("santri_id", santriId)
+        .eq("admin_id", adminId)
+        .order("start_date", { ascending: false })
+        .limit(120);
+      if (!haidListRes.error && Array.isArray(haidListRes.data)) {
+        santriHaidPeriods = haidListRes.data as HaidPeriodRow[];
+      }
+
       const kk = splitKelasKamar(row);
       return jsonResponse(req, {
         santri: {
@@ -2696,6 +3737,7 @@ Deno.serve(async (req: Request) => {
         },
         tanggal_wib_hari_ini: wib.tanggal,
         logs: (logsData || []) as DailyLogRow[],
+        haid_periods: santriHaidPeriods,
       });
     }
 

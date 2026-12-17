@@ -4,6 +4,9 @@ import { DEFAULT_SHOLAT_WINDOWS } from '../types/ibadah';
 import type {
   AuthSessionUser,
   DailyLogRow,
+  HaidEndSlot,
+  HaidPeriodRow,
+  PrayerLocationConfig,
   SantriAccountRow,
   SholatKey,
   SholatStatus,
@@ -60,6 +63,37 @@ interface MutabaahSyncContextValue {
     windows: SholatWindowsMap;
     error?: string;
   }>;
+  queueSavePrayerLocation: (
+    location: PrayerLocationConfig
+  ) => Promise<{
+    ok: boolean;
+    queuedOffline: boolean;
+    location: PrayerLocationConfig;
+    windows: SholatWindowsMap;
+    error?: string;
+  }>;
+  startSantriHaidMode: (payload: {
+    start_slot: SholatKey;
+    note?: string;
+  }) => Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }>;
+  endSantriHaidMode: (payload: {
+    end_slot: HaidEndSlot;
+    note?: string;
+  }) => Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }>;
+  adminStartSantriHaid: (payload: {
+    santri_id: string;
+    start_date?: string;
+    start_slot: SholatKey;
+    note?: string;
+  }) => Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }>;
+  adminEndSantriHaid: (
+    periodId: string,
+    payload: { end_date?: string; end_slot: HaidEndSlot; note?: string }
+  ) => Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }>;
+  adminCancelSantriHaid: (
+    periodId: string,
+    payload: { cancel_reason?: string }
+  ) => Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }>;
   runDiagnostics: () => Promise<SyncDiagnosticResult>;
 }
 
@@ -135,6 +169,13 @@ export const MutabaahSyncProvider: React.FC<MutabaahSyncProviderProps> = ({
       queueUpdateSantriPin: (id, pin) => engine.queueUpdateSantriPin(id, pin),
       queueDeleteSantri: (id) => engine.queueDeleteSantri(id),
       queueSaveSholatWindows: (windows) => engine.queueSaveSholatWindows(windows),
+      queueSavePrayerLocation: (location) => engine.queueSavePrayerLocation(location),
+      startSantriHaidMode: (payload) => engine.startSantriHaidMode(payload),
+      endSantriHaidMode: (payload) => engine.endSantriHaidMode(payload),
+      adminStartSantriHaid: (payload) => engine.adminStartSantriHaid(payload),
+      adminEndSantriHaid: (periodId, payload) => engine.adminEndSantriHaid(periodId, payload),
+      adminCancelSantriHaid: (periodId, payload) =>
+        engine.adminCancelSantriHaid(periodId, payload),
       runDiagnostics: () => engine.runDiagnostics(),
     }),
     [snapshot, engine]
@@ -165,8 +206,10 @@ const FALLBACK_SNAPSHOT: SyncEngineSnapshot = {
   jamWib: '',
   serverOffsetMs: 0,
   sholatWindows: DEFAULT_SHOLAT_WINDOWS,
+  prayerLocation: null,
   santriList: [],
   logsByKey: {},
+  haidPeriods: [],
   outbox: [],
   pendingOutboxCount: 0,
   failedOutboxCount: 0,

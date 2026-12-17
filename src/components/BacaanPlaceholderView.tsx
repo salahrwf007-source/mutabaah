@@ -29,9 +29,9 @@ export const BACAAN_MENU_ITEMS: BacaanMenuItem[] = [
   {
     id: 'yasin',
     number: '02',
-    title: 'Surah Yasin',
-    subtitle: '83 Ayat · 6 Halaman',
-    placeholderSubtitle: 'Bacaan Surah Yasin Mushaf',
+    title: 'Surah Pilihan',
+    subtitle: 'Hud, Al-Kahf, Yasin, Al-Waqiah & Al-Mulk',
+    placeholderSubtitle: 'Kumpulan surah pilihan Al-Qur\'an Mushaf',
     icon: ScrollText,
   },
   {

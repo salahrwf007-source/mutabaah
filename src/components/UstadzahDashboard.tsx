@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
+  BellOff,
   BookOpenCheck,
   ClipboardCheck,
   Settings,
@@ -10,12 +12,27 @@ import { useMutabaahSync } from '../hooks/useMutabaahSync';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useBackHandler } from '../lib/backNavigation';
 import { MenuCardIllustration } from '../lib/menuCardIllustrations';
+import {
+  loadPrayerReminderPreferences,
+  subscribeNotificationTap,
+  syncPrayerNotifications,
+} from '../lib/prayerNotifications';
+import {
+  DEFAULT_PRAYER_LOCATION,
+  loadDevicePrayerLocation,
+} from '../lib/prayerTimes';
 import { useAppTheme } from '../lib/theme';
-import type { AuthSessionUser, ServerClockInfo } from '../types/ibadah';
+import type {
+  AuthSessionUser,
+  PrayerLocationConfig,
+  PrayerReminderPreferences,
+  ServerClockInfo,
+} from '../types/ibadah';
 import { AdminCalendarReportView } from './AdminCalendarReportView';
 import { AdminTimeWindowModal } from './AdminTimeWindowModal';
 import { BACAAN_MENU_ITEMS, BacaanPlaceholderView, isBacaanKey } from './BacaanPlaceholderView';
 import type { BacaanKey } from './BacaanPlaceholderView';
+import { PrayerReminderModal } from './PrayerReminderModal';
 import { PWAInstallButton } from './PWAInstallButton';
 import { PullToRefresh } from './PullToRefresh';
 import { QasidahView } from './QasidahView';
@@ -23,7 +40,7 @@ import { SantriManagementView } from './SantriManagementView';
 import { ThemeSettingsModal } from './ThemeSettingsModal';
 import { WiridBacaanView } from './WiridBacaanView';
 import { WiridReaderView } from './WiridReaderView';
-import { YasinReaderView } from './YasinReaderView';
+import { SurahPilihanView } from './SurahPilihanView';
 
 interface UstadzahDashboardProps {
   token: string | null;
@@ -75,15 +92,43 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
   onLogout,
 }) => {
   const isOnline = useOnlineStatus();
-  const { syncNow } = useMutabaahSync();
+  const { snapshot, syncNow, getServerNowMs } = useMutabaahSync();
   const { theme } = useAppTheme();
   const isDark = theme.mode === 'dark';
   const [navTab, setNavTab] = useState<AdminSection>('home');
 
   const [showTimeWindowModal, setShowTimeWindowModal] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
   const [showThemeSettings, setShowThemeSettings] = useState(false);
 
+  const [deviceLocation, setDeviceLocation] = useState<PrayerLocationConfig | null>(() =>
+    loadDevicePrayerLocation()
+  );
+  const [reminderPrefs, setReminderPrefs] = useState<PrayerReminderPreferences>(() =>
+    loadPrayerReminderPreferences('ustadzah', user.id)
+  );
+
+  const activeReminderLocation =
+    deviceLocation || snapshot.prayerLocation || DEFAULT_PRAYER_LOCATION;
+
   useBackHandler(navTab !== 'home', () => setNavTab('home'));
+
+  useEffect(() => {
+    void syncPrayerNotifications({
+      role: 'ustadzah',
+      userId: user.id,
+      location: activeReminderLocation,
+      preferences: reminderPrefs,
+      isHaidActive: false,
+      serverNowMs: getServerNowMs(),
+    });
+  }, [user.id, activeReminderLocation, reminderPrefs, getServerNowMs]);
+
+  useEffect(() => {
+    return subscribeNotificationTap(() => {
+      setNavTab('monitor');
+    });
+  }, []);
 
   const handleHomePullRefresh = async () => {
     if (!isOnline) return;
@@ -138,6 +183,24 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() => setShowReminderModal(true)}
+              aria-label="Pengingat Waktu Sholat"
+              title="Pengingat Waktu Sholat"
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 text-xs font-medium whitespace-nowrap ${
+                reminderPrefs.enabled
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              {reminderPrefs.enabled ? (
+                <Bell className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <BellOff className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              <span className="hidden sm:inline">Adzan</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowThemeSettings(true)}
@@ -235,7 +298,7 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
       ) : (
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 space-y-6">
           {navTab === 'yasin' ? (
-            <YasinReaderView />
+            <SurahPilihanView />
           ) : navTab === 'wirid' ? (
             <WiridBacaanView />
           ) : navTab === 'tahlil' ? (
@@ -280,6 +343,17 @@ export const UstadzahDashboard: React.FC<UstadzahDashboardProps> = ({
         token={token}
         isOnline={isOnline}
         onClose={() => setShowTimeWindowModal(false)}
+      />
+
+      <PrayerReminderModal
+        isOpen={showReminderModal}
+        role="ustadzah"
+        userId={user.id}
+        fallbackLocation={snapshot.prayerLocation}
+        serverNowMs={getServerNowMs()}
+        onClose={() => setShowReminderModal(false)}
+        onLocationChanged={(loc) => setDeviceLocation(loc)}
+        onPreferencesChanged={(next) => setReminderPrefs(next)}
       />
 
       <ThemeSettingsModal

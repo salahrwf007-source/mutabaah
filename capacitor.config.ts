@@ -12,6 +12,10 @@ const config: CapacitorConfig = {
       insetsHandling: 'css',
       initialViewportFitValueHint: 'cover',
     },
+    LocalNotifications: {
+      iconColor: '#059669',
+      sound: 'adzan_reminder.wav',
+    },
   },
 };
 

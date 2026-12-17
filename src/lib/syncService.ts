@@ -1,9 +1,11 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import {
+  cancelUstadzahSantriHaid,
   createSingleSantri,
   deleteSantriAccount,
+  endSantriHaid,
+  endUstadzahSantriHaid,
   fetchAdminSyncDelta,
-  fetchSantriHistory,
   fetchSantriSyncDelta,
   fetchSantriToday,
   fetchUstadzahLogs,
@@ -12,19 +14,35 @@ import {
   runSupabaseConnectionDiagnostic,
   saveAdminSholatWindows,
   saveSantriDailyLog,
+  startSantriHaid,
+  startUstadzahSantriHaid,
   toggleSantriActive,
   updateSantriPin,
 } from './api';
 import type { CreatedCredential } from './api';
 import { isSupabaseConfigured, supabaseClient } from './supabase';
 import {
+  DEFAULT_PRAYER_LOCATION,
+  computeAutoSholatWindowsForDate,
+  formatTzLabel,
+  getLocalClockForTzOffset,
+  loadDevicePrayerLocation,
+} from './prayerTimes';
+import {
   DEFAULT_SHOLAT_WINDOWS,
   SHOLAT_LIST,
+  extractLocationFromLog,
+  findCoveringHaidPeriod,
   formatMinutesToHHMM,
+  getScheduleMode,
 } from '../types/ibadah';
 import type {
   DailyLogRow,
+  HaidEndSlot,
+  HaidPeriodRow,
+  HaidPeriodStatus,
   OutboxItem,
+  PrayerLocationConfig,
   RealtimeMeshEvent,
   SantriAccountRow,
   SholatKey,
@@ -188,6 +206,58 @@ function sanitizeLogFromRealtime(raw: Record<string, unknown>): DailyLogRow | nu
   };
 }
 
+function sanitizeHaidPeriodFromRealtime(
+  raw: Record<string, unknown>
+): HaidPeriodRow | null {
+  const id = String(raw.id || '').trim();
+  const santriId = String(raw.santri_id || '').trim();
+  const startDate = String(raw.start_date || '').slice(0, 10);
+  const startSlot = String(raw.start_slot || '') as SholatKey;
+  const status = String(raw.status || '') as HaidPeriodStatus;
+  if (
+    !id ||
+    !santriId ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
+    !SHOLAT_LIST.some((s) => s.key === startSlot) ||
+    !['active', 'completed', 'cancelled'].includes(status)
+  ) {
+    return null;
+  }
+
+  const endDateRaw = typeof raw.end_date === 'string' ? raw.end_date.slice(0, 10) : null;
+  const endDate = endDateRaw && /^\d{4}-\d{2}-\d{2}$/.test(endDateRaw) ? endDateRaw : null;
+  const endSlotRaw = typeof raw.end_slot === 'string' ? raw.end_slot : null;
+  const endSlot =
+    endSlotRaw &&
+    (endSlotRaw === 'after_all' || SHOLAT_LIST.some((s) => s.key === endSlotRaw))
+      ? (endSlotRaw as HaidEndSlot)
+      : null;
+
+  return {
+    id,
+    admin_id: typeof raw.admin_id === 'string' ? raw.admin_id : undefined,
+    santri_id: santriId,
+    start_date: startDate,
+    start_slot: startSlot,
+    end_date: endDate,
+    end_slot: endSlot,
+    status,
+    note: typeof raw.note === 'string' ? raw.note : '',
+    started_by_role: raw.started_by_role === 'ustadzah' ? 'ustadzah' : 'santri',
+    ended_by_role:
+      raw.ended_by_role === 'santri' || raw.ended_by_role === 'ustadzah'
+        ? raw.ended_by_role
+        : null,
+    ended_at: typeof raw.ended_at === 'string' ? raw.ended_at : null,
+    cancelled_at: typeof raw.cancelled_at === 'string' ? raw.cancelled_at : null,
+    cancel_reason: typeof raw.cancel_reason === 'string' ? raw.cancel_reason : '',
+    created_at:
+      typeof raw.created_at === 'string' ? raw.created_at : new Date().toISOString(),
+    updated_at:
+      typeof raw.updated_at === 'string' ? raw.updated_at : new Date().toISOString(),
+  };
+}
+
 interface PersistedSyncCache {
   tenantId: string;
   deltaCursor: string | null;
@@ -197,8 +267,10 @@ interface PersistedSyncCache {
   jamWib: string;
   serverOffsetMs: number;
   sholatWindows: SholatWindowsMap;
+  prayerLocation?: PrayerLocationConfig | null;
   santriById: Record<string, SantriAccountRow>;
   logsByKey: Record<string, DailyLogRow>;
+  haidById?: Record<string, HaidPeriodRow>;
   outbox: OutboxItem[];
   deletedTombstones?: Record<string, number>;
 }
@@ -222,7 +294,9 @@ export class MutabaahSyncEngine {
 
   private santriById: Record<string, SantriAccountRow> = {};
   private logsByKey: Record<string, DailyLogRow> = {};
+  private haidById: Record<string, HaidPeriodRow> = {};
   private sholatWindows: SholatWindowsMap = { ...DEFAULT_SHOLAT_WINDOWS };
+  private prayerLocation: PrayerLocationConfig | null = null;
   private outbox: OutboxItem[] = [];
   private deletedTombstones: Record<string, number> = {};
 
@@ -333,6 +407,12 @@ export class MutabaahSyncEngine {
     const santriList = Object.values(this.santriById).sort((a, b) =>
       a.nama_lengkap.localeCompare(b.nama_lengkap, 'id')
     );
+    const haidPeriods = Object.values(this.haidById).sort((a, b) => {
+      if (a.status === 'active' && b.status !== 'active') return -1;
+      if (b.status === 'active' && a.status !== 'active') return 1;
+      if (a.start_date !== b.start_date) return b.start_date.localeCompare(a.start_date);
+      return getTimestampMs(b.created_at) - getTimestampMs(a.created_at);
+    });
     const pendingOutboxCount = this.outbox.filter(
       (i) => i.syncStatus === 'PENDING' || i.syncStatus === 'SYNCING'
     ).length;
@@ -358,8 +438,10 @@ export class MutabaahSyncEngine {
       jamWib: this.jamWib,
       serverOffsetMs: this.serverOffsetMs,
       sholatWindows: this.sholatWindows,
+      prayerLocation: this.prayerLocation,
       santriList,
       logsByKey: this.logsByKey,
+      haidPeriods,
       outbox: [...this.outbox],
       pendingOutboxCount,
       failedOutboxCount,
@@ -429,11 +511,17 @@ export class MutabaahSyncEngine {
         if (parsed.sholatWindows) {
           this.sholatWindows = parsed.sholatWindows;
         }
+        if (parsed.prayerLocation && typeof parsed.prayerLocation === 'object') {
+          this.prayerLocation = parsed.prayerLocation;
+        }
         if (parsed.santriById && typeof parsed.santriById === 'object') {
           this.santriById = parsed.santriById;
         }
         if (parsed.logsByKey && typeof parsed.logsByKey === 'object') {
           this.logsByKey = parsed.logsByKey;
+        }
+        if (parsed.haidById && typeof parsed.haidById === 'object') {
+          this.haidById = parsed.haidById;
         }
         if (Array.isArray(parsed.outbox)) {
           // Recover any interrupted SYNCING items back to PENDING on fresh page load
@@ -519,8 +607,10 @@ export class MutabaahSyncEngine {
       jamWib: this.jamWib,
       serverOffsetMs: this.serverOffsetMs,
       sholatWindows: this.sholatWindows,
+      prayerLocation: this.prayerLocation,
       santriById: this.santriById,
       logsByKey: this.logsByKey,
+      haidById: this.haidById,
       outbox: this.outbox.filter((item) => item.syncStatus !== 'SYNCED'),
       deletedTombstones: this.deletedTombstones,
     };
@@ -606,6 +696,13 @@ export class MutabaahSyncEngine {
   // HYBRID REALTIME MESH (Broadcast <100ms + Tenant-Filtered postgres_changes)
   // --------------------------------------------------------------------------
   private connectRealtimeMesh() {
+    // Mode Ultra-Hemat Egress: Realtime WebSocket hanya aktif di akun Ustadzah.
+    // Kiriman santri tetap masuk real-time ke Ustadzah lewat postgres_changes di server.
+    if (this.role === 'santri') {
+      this.disconnectRealtimeMesh();
+      return;
+    }
+
     if (this.destroyed || !isSupabaseConfigured || !supabaseClient || !this.hasValidTenant()) {
       return;
     }
@@ -648,11 +745,8 @@ export class MutabaahSyncEngine {
       this.applyRealtimeBroadcast(payload);
     });
 
-    // 2. Second safety net: tenant-filtered postgres_changes
-    const dailyLogsFilter =
-      this.role === 'santri'
-        ? `santri_id=eq.${this.userId}`
-        : `admin_id=eq.${this.tenantId}`;
+    // 2. Second safety net: tenant-filtered postgres_changes (Ustadzah only)
+    const tenantFilter = `admin_id=eq.${this.tenantId}`;
 
     ch.on(
       'postgres_changes',
@@ -660,7 +754,7 @@ export class MutabaahSyncEngine {
         event: '*',
         schema: 'public',
         table: 'daily_logs',
-        filter: dailyLogsFilter,
+        filter: tenantFilter,
       },
       (payload) => {
         if (payload.eventType === 'DELETE') {
@@ -680,7 +774,6 @@ export class MutabaahSyncEngine {
         }
         const row = sanitizeLogFromRealtime((payload.new || {}) as Record<string, unknown>);
         if (!row) return;
-        if (this.role === 'santri' && row.santri_id !== this.userId) return;
         if (this.getPendingDeleteSantriIds().has(row.santri_id)) return;
         this.mergeDailyLog(row);
         this.saveToStorage();
@@ -688,18 +781,13 @@ export class MutabaahSyncEngine {
       }
     );
 
-    const santriFilter =
-      this.role === 'santri'
-        ? `id=eq.${this.userId}`
-        : `admin_id=eq.${this.tenantId}`;
-
     ch.on(
       'postgres_changes',
       {
         event: '*',
         schema: 'public',
         table: 'santri_accounts',
-        filter: santriFilter,
+        filter: tenantFilter,
       },
       (payload) => {
         if (payload.eventType === 'DELETE') {
@@ -715,7 +803,6 @@ export class MutabaahSyncEngine {
           (payload.new || {}) as Record<string, unknown>
         );
         if (!santri) return;
-        if (this.role === 'santri' && santri.id !== this.userId) return;
         if (this.getPendingDeleteSantriIds().has(santri.id)) return;
         this.mergeSantriAccount(santri);
         this.saveToStorage();
@@ -729,16 +816,52 @@ export class MutabaahSyncEngine {
         event: '*',
         schema: 'public',
         table: 'admin_sholat_settings',
-        filter: `admin_id=eq.${this.tenantId}`,
+        filter: tenantFilter,
       },
       (payload) => {
-        const nextWin = (payload.new as { sholat_windows?: SholatWindowsMap } | null)
+        const rawWin = (payload.new as { sholat_windows?: Record<string, unknown> } | null)
           ?.sholat_windows;
-        if (nextWin) {
-          this.sholatWindows = nextWin;
+        if (rawWin && typeof rawWin === 'object') {
+          const embeddedLoc = rawWin._location as PrayerLocationConfig | undefined;
+          if (embeddedLoc && typeof embeddedLoc.latitude === 'number' && typeof embeddedLoc.longitude === 'number') {
+            this.prayerLocation = embeddedLoc;
+            const localClock = getLocalClockForTzOffset(embeddedLoc.tz_offset_hours, this.getServerNowMs());
+            this.sholatWindows = computeAutoSholatWindowsForDate(localClock.tanggal, embeddedLoc).windows;
+          } else {
+            this.sholatWindows = rawWin as unknown as SholatWindowsMap;
+          }
           this.saveToStorage();
           this.notify();
         }
+      }
+    );
+
+    ch.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'santri_haid_periods',
+        filter: tenantFilter,
+      },
+      (payload) => {
+        if (payload.eventType === 'DELETE') {
+          const oldId = String((payload.old as { id?: string } | null)?.id || '');
+          if (oldId && this.haidById[oldId]) {
+            delete this.haidById[oldId];
+            this.saveToStorage();
+            this.notify();
+          }
+          return;
+        }
+        const row = sanitizeHaidPeriodFromRealtime(
+          (payload.new || {}) as Record<string, unknown>
+        );
+        if (!row) return;
+        if (this.getPendingDeleteSantriIds().has(row.santri_id)) return;
+        this.mergeHaidPeriod(row);
+        this.saveToStorage();
+        this.notify();
       }
     );
 
@@ -833,9 +956,30 @@ export class MutabaahSyncEngine {
       return;
     }
 
-    if (ev.entity === 'sholat_windows' && ev.sholatWindows) {
+    if (ev.entity === 'sholat_windows' && (ev.sholatWindows || ev.locationConfig)) {
       if (pendingSet.has(this.tenantId)) return;
-      this.sholatWindows = ev.sholatWindows;
+      if (ev.locationConfig) {
+        this.prayerLocation = ev.locationConfig;
+        const localClock = getLocalClockForTzOffset(
+          ev.locationConfig.tz_offset_hours,
+          this.getServerNowMs()
+        );
+        this.sholatWindows =
+          ev.sholatWindows ||
+          computeAutoSholatWindowsForDate(localClock.tanggal, ev.locationConfig).windows;
+      } else if (ev.sholatWindows) {
+        this.sholatWindows = ev.sholatWindows;
+      }
+      this.saveToStorage();
+      this.notify();
+      return;
+    }
+
+    if (ev.entity === 'haid_period' && ev.haidPeriod) {
+      const row = ev.haidPeriod;
+      if (this.role === 'santri' && row.santri_id !== this.userId) return;
+      if (deletedSet.has(row.santri_id)) return;
+      this.mergeHaidPeriod(row);
       this.saveToStorage();
       this.notify();
     }
@@ -874,12 +1018,30 @@ export class MutabaahSyncEngine {
     }
   }
 
+  private mergeHaidPeriod(incoming: HaidPeriodRow) {
+    const existing = this.haidById[incoming.id];
+    if (!existing) {
+      this.haidById[incoming.id] = incoming;
+      return;
+    }
+    const incMs = getTimestampMs(incoming.updated_at || incoming.created_at);
+    const curMs = getTimestampMs(existing.updated_at || existing.created_at);
+    if (incMs >= curMs) {
+      this.haidById[incoming.id] = incoming;
+    }
+  }
+
   private removeSantriLocally(santriId: string) {
     this.deletedTombstones[santriId] = Date.now();
     delete this.santriById[santriId];
     for (const [k, log] of Object.entries(this.logsByKey)) {
       if (log.santri_id === santriId) {
         delete this.logsByKey[k];
+      }
+    }
+    for (const [hid, hp] of Object.entries(this.haidById)) {
+      if (hp.santri_id === santriId) {
+        delete this.haidById[hid];
       }
     }
     purgeAdminReportCaches(
@@ -977,7 +1139,7 @@ export class MutabaahSyncEngine {
           : null;
 
       if (this.role === 'santri') {
-        await this.pullSantriDelta(shouldFull ? 'full' : 'delta', sinceIso);
+        await this.pullSantriDelta();
       } else {
         await this.pullAdminDelta(shouldFull ? 'full' : 'delta', sinceIso);
       }
@@ -992,13 +1154,14 @@ export class MutabaahSyncEngine {
     }
   }
 
-  private async pullSantriDelta(mode: 'full' | 'delta', since: string | null) {
+  private async pullSantriDelta() {
     try {
+      // Mode Ultra-Hemat Egress: tarik hanya paket hari ini (jam WIB, jadwal sholat,
+      // maksimal 1 baris log hari ini, dan 0-2 baris status haid aktif/hari ini).
       const res = await fetchSantriSyncDelta(this.token, {
-        mode,
-        since,
-        windowDays: 30,
-        limit: 60,
+        mode: 'full',
+        scope: 'today',
+        limit: 1,
       });
 
       this.updateClockFromServer(
@@ -1009,24 +1172,54 @@ export class MutabaahSyncEngine {
       if (res.admin_id) {
         this.setTenantId(res.admin_id);
       }
+      if (res.location_config) {
+        this.prayerLocation = res.location_config;
+      }
       if (res.sholat_windows) {
         this.sholatWindows = res.sholat_windows;
+      } else if (this.prayerLocation) {
+        const localClock = getLocalClockForTzOffset(
+          this.prayerLocation.tz_offset_hours,
+          this.getServerNowMs()
+        );
+        this.sholatWindows = computeAutoSholatWindowsForDate(
+          localClock.tanggal,
+          this.prayerLocation
+        ).windows;
       }
 
       const pendingSet = this.getPendingMutationEntityIds();
       if (res.santri && !this.getPendingDeleteSantriIds().has(res.santri.id)) {
         this.mergeSantriAccount(res.santri);
       }
+
+      // Prune log hari-hari sebelumnya dari cache santri (simpan hari ini / besok WITA-WIT & antrian pending saja)
+      const todayWib = res.tanggal_wib_hari_ini;
+      for (const [k, row] of Object.entries(this.logsByKey)) {
+        if (row.tanggal < todayWib && !pendingSet.has(k)) {
+          delete this.logsByKey[k];
+        }
+      }
       for (const row of res.log_items || []) {
         if (row.santri_id !== this.userId) continue;
+        if (row.tanggal < todayWib) continue;
         if (pendingSet.has(`${row.santri_id}:${row.tanggal}`)) continue;
         this.mergeDailyLog(row);
       }
 
-      this.deltaCursor = res.delta_cursor || res.server_now_iso;
-      if (mode === 'full') {
-        this.lastFullPullAt = res.server_now_iso;
+      // Sinkronkan status haid aktif/hari ini secara otoritatif agar pembatalan/tandai suci
+      // dari Ustadzah langsung tercermin bersih di HP santri
+      if (Array.isArray(res.haid_periods)) {
+        const nextHaid: Record<string, HaidPeriodRow> = {};
+        for (const hp of res.haid_periods) {
+          if (hp.santri_id !== this.userId) continue;
+          nextHaid[hp.id] = hp;
+        }
+        this.haidById = nextHaid;
       }
+
+      this.deltaCursor = res.delta_cursor || res.server_now_iso;
+      this.lastFullPullAt = res.server_now_iso;
     } catch (err) {
       // Backward compatibility fallback if Edge Function hasn't been redeployed with /santri/sync/delta yet
       const status = (err as { status?: number })?.status;
@@ -1041,25 +1234,33 @@ export class MutabaahSyncEngine {
       if (todayRes.admin_id) {
         this.setTenantId(todayRes.admin_id);
       }
+      if (todayRes.location_config) {
+        this.prayerLocation = todayRes.location_config;
+      }
       if (todayRes.sholat_windows) {
         this.sholatWindows = todayRes.sholat_windows;
       }
       const pendingSet = this.getPendingMutationEntityIds();
+      for (const [k, row] of Object.entries(this.logsByKey)) {
+        if (row.tanggal !== todayRes.tanggal_wib && !pendingSet.has(k)) {
+          delete this.logsByKey[k];
+        }
+      }
       if (
         todayRes.log &&
         !pendingSet.has(`${todayRes.log.santri_id}:${todayRes.log.tanggal}`)
       ) {
         this.mergeDailyLog(todayRes.log);
       }
-      if (mode === 'full') {
-        const histRes = await fetchSantriHistory(this.token);
-        for (const h of histRes.items || []) {
-          if (!pendingSet.has(`${h.santri_id}:${h.tanggal}`)) {
-            this.mergeDailyLog(h);
-          }
+      if (Array.isArray(todayRes.haid_periods)) {
+        const nextHaid: Record<string, HaidPeriodRow> = {};
+        for (const hp of todayRes.haid_periods) {
+          if (hp.santri_id !== this.userId) continue;
+          nextHaid[hp.id] = hp;
         }
-        this.lastFullPullAt = todayRes.server_now_iso;
+        this.haidById = nextHaid;
       }
+      this.lastFullPullAt = todayRes.server_now_iso;
       this.deltaCursor = todayRes.server_now_iso;
     }
   }
@@ -1082,8 +1283,13 @@ export class MutabaahSyncEngine {
       const pendingSet = this.getPendingMutationEntityIds();
       const deletedSet = this.getPendingDeleteSantriIds();
 
-      if (res.sholat_windows && !pendingSet.has(this.tenantId)) {
-        this.sholatWindows = res.sholat_windows;
+      if (!pendingSet.has(this.tenantId)) {
+        if (res.location_config) {
+          this.prayerLocation = res.location_config;
+        }
+        if (res.sholat_windows) {
+          this.sholatWindows = res.sholat_windows;
+        }
       }
 
       if (mode === 'full' && Array.isArray(res.all_santri_ids)) {
@@ -1104,6 +1310,11 @@ export class MutabaahSyncEngine {
         if (deletedSet.has(l.santri_id)) continue;
         if (pendingSet.has(`${l.santri_id}:${l.tanggal}`)) continue;
         this.mergeDailyLog(l);
+      }
+
+      for (const hp of res.haid_periods || []) {
+        if (deletedSet.has(hp.santri_id)) continue;
+        this.mergeHaidPeriod(hp);
       }
 
       this.deltaCursor = res.delta_cursor || res.server_now_iso;
@@ -1168,8 +1379,21 @@ export class MutabaahSyncEngine {
   }> {
     const serverNowMs = this.getServerNowMs();
     const nowIso = new Date(serverNowMs).toISOString();
-    const wibMinutes = getWibTotalMinutes(serverNowMs);
-    const tanggal = targetDate || this.tanggalWib || getLocalWibDateStr(serverNowMs);
+    const adminLocation = this.prayerLocation || DEFAULT_PRAYER_LOCATION;
+    const scheduleMode = getScheduleMode(adminLocation);
+    const deviceLoc = scheduleMode === 'daerah' ? loadDevicePrayerLocation() : null;
+    const effectiveLocation = deviceLoc || adminLocation;
+    const locationSource: 'gps' | 'city' | 'pesantren' =
+      scheduleMode === 'pesantren' || !deviceLoc
+        ? 'pesantren'
+        : deviceLoc.source === 'gps'
+          ? 'gps'
+          : 'city';
+    const localClock = getLocalClockForTzOffset(effectiveLocation.tz_offset_hours, serverNowMs);
+    const activeMinutes = localClock.totalMinutes;
+    const tzLabel = formatTzLabel(effectiveLocation.tz_offset_hours);
+    const tanggal = targetDate || localClock.tanggal || this.tanggalWib || getLocalWibDateStr(serverNowMs);
+    const activeWindows = computeAutoSholatWindowsForDate(tanggal, effectiveLocation).windows;
     const entityId = `${this.userId}:${tanggal}`;
     const existing = this.logsByKey[entityId] || null;
     const mutationUuid = createUuid();
@@ -1187,6 +1411,26 @@ export class MutabaahSyncEngine {
       anomaly_flags: [],
     };
 
+    // Client-side instant check for same-day location lock in daerah mode
+    if (scheduleMode === 'daerah' && existing) {
+      const lockedTodayLoc = extractLocationFromLog(existing, effectiveLocation.minute_offset);
+      if (lockedTodayLoc) {
+        const avgLatRad = ((effectiveLocation.latitude + lockedTodayLoc.latitude) / 2) * (Math.PI / 180);
+        const distKm = Math.hypot(
+          (effectiveLocation.latitude - lockedTodayLoc.latitude) * 111.32,
+          (effectiveLocation.longitude - lockedTodayLoc.longitude) * 111.32 * Math.cos(avgLatRad)
+        );
+        if (effectiveLocation.tz_offset_hours !== lockedTodayLoc.tz_offset_hours || distKm > 50) {
+          return {
+            ok: false,
+            queuedOffline: false,
+            log: emptyFallbackLog,
+            error: `Lokasi laporan hari ini sudah terkunci di ${lockedTodayLoc.city_name} (${formatTzLabel(lockedTodayLoc.tz_offset_hours)}). Perubahan lokasi baru berlaku besok.`,
+          };
+        }
+      }
+    }
+
     const nextSholatData: DailyLogRow['sholat_data'] = {
       ...(existing?.sholat_data || {}),
     };
@@ -1196,29 +1440,47 @@ export class MutabaahSyncEngine {
     for (const slot of SHOLAT_LIST) {
       const incoming = sholatStatuses[slot.key];
       const prevSlot = existing?.sholat_data?.[slot.key];
-      const win = this.sholatWindows[slot.key] || DEFAULT_SHOLAT_WINDOWS[slot.key];
+      const win = activeWindows[slot.key] || this.sholatWindows[slot.key] || DEFAULT_SHOLAT_WINDOWS[slot.key];
+
+      const santriHaidPeriods = Object.values(this.haidById).filter(
+        (h) => h.santri_id === this.userId
+      );
 
       if (!prevSlot && incoming) {
-        if (wibMinutes < win.startMinutes) {
+        const coveringHaid = findCoveringHaidPeriod(santriHaidPeriods, tanggal, slot.key);
+        if (coveringHaid) {
           return {
             ok: false,
             queuedOffline: false,
             log: emptyFallbackLog,
-            error: `Belum waktunya melapor Sholat ${slot.label}. Rentang waktu melapor: ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} WIB.`,
+            error: `Sholat ${slot.label} sedang tercatat Udzur Haid. Jika sudah suci, klik tombol "Sudah Suci / Mandi Wajib" terlebih dahulu.`,
           };
         }
-        if (wibMinutes > win.endMinutes) {
+        if (activeMinutes < win.startMinutes) {
           return {
             ok: false,
             queuedOffline: false,
             log: emptyFallbackLog,
-            error: `Waktu melapor Sholat ${slot.label} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} WIB) dan tercatat Tidak Melapor.`,
+            error: `Belum waktunya melapor Sholat ${slot.label}. Rentang waktu melapor (${effectiveLocation.city_name}): ${formatMinutesToHHMM(win.startMinutes)} – ${formatMinutesToHHMM(win.endMinutes)} ${tzLabel}.`,
+          };
+        }
+        if (activeMinutes > win.endMinutes) {
+          return {
+            ok: false,
+            queuedOffline: false,
+            log: emptyFallbackLog,
+            error: `Waktu melapor Sholat ${slot.label} sudah habis (batas ${formatMinutesToHHMM(win.endMinutes)} ${tzLabel}) dan tercatat Tidak Melapor.`,
           };
         }
         nextSholatData[slot.key] = {
           status: incoming,
           reported_at: nowIso,
           is_late_report: false,
+          city_name: effectiveLocation.city_name,
+          tz_offset_hours: effectiveLocation.tz_offset_hours,
+          latitude: effectiveLocation.latitude,
+          longitude: effectiveLocation.longitude,
+          location_source: locationSource,
         };
         sanitizedIncoming[slot.key] = incoming;
         hasNewSlot = true;
@@ -1291,6 +1553,7 @@ export class MutabaahSyncEngine {
         tanggal,
         uuid: mutationUuid,
         client_mutation_id: mutationUuid,
+        location_config: scheduleMode === 'daerah' ? effectiveLocation : null,
         previous_log: rollbackLogSnapshot,
       },
       createdAt: nowIso,
@@ -1638,6 +1901,86 @@ export class MutabaahSyncEngine {
     return { ok: true, queuedOffline: true, windows: this.sholatWindows };
   }
 
+  public async queueSavePrayerLocation(
+    location: PrayerLocationConfig
+  ): Promise<{
+    ok: boolean;
+    queuedOffline: boolean;
+    location: PrayerLocationConfig;
+    windows: SholatWindowsMap;
+    error?: string;
+  }> {
+    const serverNowMs = this.getServerNowMs();
+    const nowIso = new Date(serverNowMs).toISOString();
+    const normalizedLoc: PrayerLocationConfig = {
+      ...location,
+      updated_at: nowIso,
+    };
+    const localClock = getLocalClockForTzOffset(normalizedLoc.tz_offset_hours, serverNowMs);
+    const computedWindows = computeAutoSholatWindowsForDate(localClock.tanggal, normalizedLoc).windows;
+
+    this.prayerLocation = normalizedLoc;
+    this.sholatWindows = computedWindows;
+
+    this.outbox = this.outbox.filter(
+      (i) => !(i.entity === 'sholat_windows' && i.syncStatus !== 'SYNCING')
+    );
+
+    const mutationUuid = createUuid();
+    this.outbox.push({
+      uuid: mutationUuid,
+      entity: 'sholat_windows',
+      operation: 'UPDATE',
+      entityId: this.tenantId,
+      payload: {
+        location_config: normalizedLoc,
+        sholat_windows: computedWindows,
+      },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      syncStatus: 'PENDING',
+      attempts: 0,
+      summaryLabel: `Lokasi sholat otomatis (${normalizedLoc.city_name})`,
+    });
+    this.saveToStorage();
+    this.notify();
+
+    if (!this.isOnline) {
+      return {
+        ok: true,
+        queuedOffline: true,
+        location: normalizedLoc,
+        windows: computedWindows,
+      };
+    }
+
+    await this.flushOutbox();
+    const remaining = this.outbox.find((i) => i.uuid === mutationUuid);
+    if (!remaining) {
+      return {
+        ok: true,
+        queuedOffline: false,
+        location: this.prayerLocation || normalizedLoc,
+        windows: this.sholatWindows,
+      };
+    }
+    if (remaining.syncStatus === 'FAILED') {
+      return {
+        ok: false,
+        queuedOffline: false,
+        location: this.prayerLocation || normalizedLoc,
+        windows: this.sholatWindows,
+        error: remaining.lastError,
+      };
+    }
+    return {
+      ok: true,
+      queuedOffline: true,
+      location: this.prayerLocation || normalizedLoc,
+      windows: this.sholatWindows,
+    };
+  }
+
   public async retryFailedOutbox(): Promise<void> {
     this.outbox = this.outbox.map((item) =>
       item.syncStatus === 'FAILED'
@@ -1742,12 +2085,17 @@ export class MutabaahSyncEngine {
       const sholatStatuses = (item.payload.sholat_statuses || {}) as Partial<
         Record<SholatKey, SholatStatus>
       >;
+      const locationConfig = (item.payload.location_config || null) as PrayerLocationConfig | null;
       const res = await saveSantriDailyLog(this.token, {
         sholat_statuses: sholatStatuses,
         uuid: item.uuid,
         client_mutation_id: item.uuid,
+        ...(locationConfig ? { location_config: locationConfig } : {}),
       });
       this.updateClockFromServer(res.server_now_iso);
+      if (res.location_config) {
+        this.prayerLocation = res.location_config;
+      }
       if (res.sholat_windows) {
         this.sholatWindows = res.sholat_windows;
       }
@@ -1848,16 +2196,175 @@ export class MutabaahSyncEngine {
     }
 
     if (item.entity === 'sholat_windows') {
+      const locationConfig = item.payload.location_config as PrayerLocationConfig | undefined;
       const windows = item.payload.sholat_windows as SholatWindowsMap;
-      const res = await saveAdminSholatWindows(this.token, windows);
+      const res = await saveAdminSholatWindows(
+        this.token,
+        locationConfig
+          ? { location_config: locationConfig, sholat_windows: windows }
+          : windows
+      );
       this.sholatWindows = res.sholat_windows;
+      if (res.location_config) {
+        this.prayerLocation = res.location_config;
+      }
       this.emitRealtimeBroadcast({
         entity: 'sholat_windows',
         operation: 'UPDATE',
         entityId: this.tenantId,
         updatedAt: new Date().toISOString(),
         sholatWindows: res.sholat_windows,
+        locationConfig: res.location_config || locationConfig || null,
       });
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // MODE HAID MANDIRI (SANTRI) & KONTROL PENUH (USTADZAH)
+  // --------------------------------------------------------------------------
+  private commitHaidPeriodUpdate(
+    period: HaidPeriodRow,
+    operation: 'INSERT' | 'UPDATE',
+    serverNowIso?: string | null
+  ) {
+    if (serverNowIso) {
+      this.updateClockFromServer(serverNowIso);
+    }
+    this.mergeHaidPeriod(period);
+    this.lastSyncedAt = new Date().toISOString();
+    if (this.role === 'ustadzah') {
+      purgeAdminReportCaches(this.userId, period.santri_id);
+    }
+    this.saveToStorage();
+    this.notify();
+    this.emitRealtimeBroadcast({
+      entity: 'haid_period',
+      operation,
+      entityId: period.id,
+      updatedAt: period.updated_at || period.created_at,
+      haidPeriod: period,
+    });
+  }
+
+  public async startSantriHaidMode(payload: {
+    start_slot: SholatKey;
+    note?: string;
+  }): Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }> {
+    if (!this.isOnline) {
+      return {
+        ok: false,
+        error: 'Koneksi internet diperlukan untuk mengaktifkan Mode Haid agar tercatat langsung di Ustadzah.',
+      };
+    }
+    try {
+      const scheduleMode = getScheduleMode(this.prayerLocation);
+      const daerahLoc = scheduleMode === 'daerah' ? loadDevicePrayerLocation() : null;
+      const res = await startSantriHaid(this.token, {
+        ...payload,
+        ...(daerahLoc ? { location_config: daerahLoc } : {}),
+      });
+      this.commitHaidPeriodUpdate(res.period, 'INSERT', res.server_now_iso);
+      return { ok: true, period: res.period };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal mengaktifkan Mode Haid.',
+      };
+    }
+  }
+
+  public async endSantriHaidMode(payload: {
+    end_slot: HaidEndSlot;
+    note?: string;
+  }): Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }> {
+    if (!this.isOnline) {
+      return {
+        ok: false,
+        error: 'Koneksi internet diperlukan untuk menandai Sudah Suci agar langsung tersinkron.',
+      };
+    }
+    try {
+      const scheduleMode = getScheduleMode(this.prayerLocation);
+      const daerahLoc = scheduleMode === 'daerah' ? loadDevicePrayerLocation() : null;
+      const res = await endSantriHaid(this.token, {
+        ...payload,
+        ...(daerahLoc ? { location_config: daerahLoc } : {}),
+      });
+      this.commitHaidPeriodUpdate(res.period, 'UPDATE', res.server_now_iso);
+      return { ok: true, period: res.period };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal menandai Sudah Suci.',
+      };
+    }
+  }
+
+  public async adminStartSantriHaid(payload: {
+    santri_id: string;
+    start_date?: string;
+    start_slot: SholatKey;
+    note?: string;
+  }): Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }> {
+    if (!this.isOnline) {
+      return {
+        ok: false,
+        error: 'Koneksi internet diperlukan untuk mencatat periode haid santri.',
+      };
+    }
+    try {
+      const res = await startUstadzahSantriHaid(this.token, payload);
+      this.commitHaidPeriodUpdate(res.period, 'INSERT', res.server_now_iso);
+      return { ok: true, period: res.period };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal mencatat periode haid santri.',
+      };
+    }
+  }
+
+  public async adminEndSantriHaid(
+    periodId: string,
+    payload: { end_date?: string; end_slot: HaidEndSlot; note?: string }
+  ): Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }> {
+    if (!this.isOnline) {
+      return {
+        ok: false,
+        error: 'Koneksi internet diperlukan untuk menandai santri sudah suci.',
+      };
+    }
+    try {
+      const res = await endUstadzahSantriHaid(this.token, periodId, payload);
+      this.commitHaidPeriodUpdate(res.period, 'UPDATE', res.server_now_iso);
+      return { ok: true, period: res.period };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal menandai santri sudah suci.',
+      };
+    }
+  }
+
+  public async adminCancelSantriHaid(
+    periodId: string,
+    payload: { cancel_reason?: string }
+  ): Promise<{ ok: boolean; period?: HaidPeriodRow; error?: string }> {
+    if (!this.isOnline) {
+      return {
+        ok: false,
+        error: 'Koneksi internet diperlukan untuk membatalkan periode haid santri.',
+      };
+    }
+    try {
+      const res = await cancelUstadzahSantriHaid(this.token, periodId, payload);
+      this.commitHaidPeriodUpdate(res.period, 'UPDATE', res.server_now_iso);
+      return { ok: true, period: res.period };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Gagal membatalkan periode haid.',
+      };
     }
   }
 

@@ -8,7 +8,7 @@ import {
   getWibDateFromMs,
   getWibMinutesFromMs,
 } from '../types/ibadah';
-import type { DailyLogRow, SholatWindowsMap } from '../types/ibadah';
+import type { DailyLogRow, HaidPeriodRow, SholatWindowsMap } from '../types/ibadah';
 import { formatWibDate } from './api';
 import type { CreatedCredential } from './api';
 
@@ -372,6 +372,7 @@ export interface SantriFullReportPngInput {
   sholatWindows?: SholatWindowsMap | null;
   todayWib?: string;
   currentWibMinutes?: number;
+  haidPeriods?: HaidPeriodRow[] | null;
 }
 
 export function downloadSantriFullReportCardPng({
@@ -382,6 +383,7 @@ export function downloadSantriFullReportCardPng({
   sholatWindows,
   todayWib,
   currentWibMinutes,
+  haidPeriods,
 }: SantriFullReportPngInput): PngDownloadResult {
   const nowMs = Date.now();
   const resolvedTodayWib = todayWib || getWibDateFromMs(nowMs);
@@ -395,12 +397,25 @@ export function downloadSantriFullReportCardPng({
   const jamaahCount = entries.filter((e) => e?.status === 'Jamaah').length;
   const munfaridCount = entries.filter((e) => e?.status === 'Munfarid').length;
   const lateCount = entries.filter((e) => e?.is_late_report).length;
+  const haidCount = SHOLAT_LIST.filter(
+    (slot) =>
+      getSlotWindowState({
+        slotKey: slot.key,
+        tanggal: activeDate,
+        todayWib: resolvedTodayWib,
+        currentWibMinutes: resolvedWibMinutes,
+        windows: sholatWindows,
+        entry: focusedLog?.sholat_data?.[slot.key] || null,
+        haidPeriods,
+      }) === 'haid'
+  ).length;
   const missedCount = getMissedPunishedSlots({
     tanggal: activeDate,
     todayWib: resolvedTodayWib,
     currentWibMinutes: resolvedWibMinutes,
     windows: sholatWindows,
     sholatData: focusedLog?.sholat_data,
+    haidPeriods,
   }).length;
 
   const width = 680;
@@ -488,32 +503,42 @@ export function downloadSantriFullReportCardPng({
   ctx.fillText(
     focusedLog
       ? `${filledCount} / ${SHOLAT_LIST.length} Waktu Sholat`
-      : missedCount > 0
-        ? `${missedCount} Tidak Melapor`
-        : 'Belum Ada Laporan',
+      : haidCount > 0
+        ? `${haidCount} / ${SHOLAT_LIST.length} Udzur Haid`
+        : missedCount > 0
+          ? `${missedCount} Tidak Melapor`
+          : 'Belum Ada Laporan',
     innerX + 14,
     y + 24
   );
 
   const summaryRight = focusedLog
     ? `${jamaahCount} Jamaah · ${munfaridCount} Munfarid${
+        haidCount > 0 ? ` · ${haidCount} Haid` : ''
+      }${
         missedCount > 0
           ? ` · ${missedCount} Tidak Melapor`
           : lateCount > 0
             ? ` · ${lateCount} Telat`
             : ''
       }`
-    : missedCount > 0
-      ? `${missedCount} Waktu Tidak Melapor`
-      : '0 / 7 Melapor';
+    : haidCount > 0
+      ? missedCount > 0
+        ? `${haidCount} Udzur Haid · ${missedCount} Tdk Melapor`
+        : 'Udzur Haid (Tidak Dihitung Bolos)'
+      : missedCount > 0
+        ? `${missedCount} Waktu Tidak Melapor`
+        : '0 / 7 Melapor';
   ctx.fillStyle =
     missedCount > 0
       ? '#DC2626'
-      : focusedLog
-        ? lateCount > 0
-          ? '#B45309'
-          : '#047857'
-        : '#64748B';
+      : haidCount > 0 && !focusedLog
+        ? '#BE123C'
+        : focusedLog
+          ? lateCount > 0
+            ? '#B45309'
+            : '#047857'
+          : '#64748B';
   ctx.font = '600 12px system-ui, -apple-system, sans-serif';
   const srW = ctx.measureText(summaryRight).width;
   ctx.fillText(summaryRight, innerX + innerW - 14 - srW, y + 24);
@@ -604,24 +629,50 @@ export function downloadSantriFullReportCardPng({
         currentWibMinutes: resolvedWibMinutes,
         windows: sholatWindows,
         entry: null,
+        haidPeriods,
       });
 
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '600 13px system-ui, -apple-system, sans-serif';
-      ctx.fillText('-', colPelaksanaanX + 8, ry + 27);
+      if (slotState === 'haid') {
+        const pelText = 'Udzur Haid';
+        const pillW = 92;
+        const pillH = 26;
+        const pillY = ry + (rowH - pillH) / 2;
 
-      if (slotState === 'missed_punished') {
-        const missText = 'Tidak Melapor';
-        ctx.fillStyle = '#DC2626';
-        ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
-        const missW = ctx.measureText(missText).width;
-        ctx.fillText(missText, colStatusRightX - missW, ry + 27);
+        drawRoundedRect(ctx, colPelaksanaanX, pillY, pillW, pillH, 8);
+        ctx.fillStyle = '#FFF1F2';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#FECDD3';
+        ctx.stroke();
+
+        ctx.fillStyle = '#BE123C';
+        ctx.font = '700 11.5px system-ui, -apple-system, sans-serif';
+        const pelW = ctx.measureText(pelText).width;
+        ctx.fillText(pelText, colPelaksanaanX + (pillW - pelW) / 2, ry + 26);
+
+        const ketText = "Udzur Syar'i";
+        ctx.fillStyle = '#BE123C';
+        ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+        const ketW = ctx.measureText(ketText).width;
+        ctx.fillText(ketText, colStatusRightX - ketW, ry + 27);
       } else {
-        const emptyText = slotState === 'open' ? 'Sedang Dibuka' : 'Belum Waktunya';
         ctx.fillStyle = '#94A3B8';
-        ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-        const emptyW = ctx.measureText(emptyText).width;
-        ctx.fillText(emptyText, colStatusRightX - emptyW, ry + 27);
+        ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+        ctx.fillText('-', colPelaksanaanX + 8, ry + 27);
+
+        if (slotState === 'missed_punished') {
+          const missText = 'Tidak Melapor';
+          ctx.fillStyle = '#DC2626';
+          ctx.font = '700 12.5px system-ui, -apple-system, sans-serif';
+          const missW = ctx.measureText(missText).width;
+          ctx.fillText(missText, colStatusRightX - missW, ry + 27);
+        } else {
+          const emptyText = slotState === 'open' ? 'Sedang Dibuka' : 'Belum Waktunya';
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+          const emptyW = ctx.measureText(emptyText).width;
+          ctx.fillText(emptyText, colStatusRightX - emptyW, ry + 27);
+        }
       }
     }
   });
@@ -649,6 +700,7 @@ export interface SantriOverallReportPngInput {
   sholatWindows?: SholatWindowsMap | null;
   todayWib?: string;
   currentWibMinutes?: number;
+  haidPeriods?: HaidPeriodRow[] | null;
 }
 
 export function downloadSantriOverallReportCardPng({
@@ -660,6 +712,7 @@ export function downloadSantriOverallReportCardPng({
   sholatWindows,
   todayWib,
   currentWibMinutes,
+  haidPeriods,
 }: SantriOverallReportPngInput): PngDownloadResult {
   const nowMs = Date.now();
   const resolvedTodayWib = todayWib || getWibDateFromMs(nowMs);
@@ -671,16 +724,33 @@ export function downloadSantriOverallReportCardPng({
   let totalSlotsFilled = 0;
   let totalJamaah = 0;
   let totalMunfarid = 0;
+  let totalHaid = 0;
   let totalLate = 0;
   let totalOnTime = 0;
   let totalMissed = 0;
 
   const perSlotStats = new Map<
     string,
-    { total: number; jamaah: number; munfarid: number; onTime: number; late: number; missed: number }
+    {
+      total: number;
+      jamaah: number;
+      munfarid: number;
+      haid: number;
+      onTime: number;
+      late: number;
+      missed: number;
+    }
   >();
   for (const s of SHOLAT_LIST) {
-    perSlotStats.set(s.key, { total: 0, jamaah: 0, munfarid: 0, onTime: 0, late: 0, missed: 0 });
+    perSlotStats.set(s.key, {
+      total: 0,
+      jamaah: 0,
+      munfarid: 0,
+      haid: 0,
+      onTime: 0,
+      late: 0,
+      missed: 0,
+    });
   }
 
   for (const log of logs) {
@@ -695,8 +765,12 @@ export function downloadSantriOverallReportCardPng({
           currentWibMinutes: resolvedWibMinutes,
           windows: sholatWindows,
           entry: null,
+          haidPeriods,
         });
-        if (slotState === 'missed_punished') {
+        if (slotState === 'haid') {
+          totalHaid += 1;
+          st.haid += 1;
+        } else if (slotState === 'missed_punished') {
           totalMissed += 1;
           st.missed += 1;
         }
@@ -813,7 +887,10 @@ export function downloadSantriOverallReportCardPng({
     {
       label: 'TOTAL SHOLAT TERISI',
       value: `${totalSlotsFilled} / ${totalPossible}`,
-      sub: `${SHOLAT_LIST.length} waktu sholat per hari`,
+      sub:
+        totalHaid > 0
+          ? `${totalHaid} waktu udzur haid (bebas bolos)`
+          : `${SHOLAT_LIST.length} waktu sholat per hari`,
       bg: '#F8FAFC',
       border: '#E2E8F0',
       valColor: '#0F172A',
@@ -887,9 +964,10 @@ export function downloadSantriOverallReportCardPng({
   ctx.fillRect(innerX, y, innerW, tableHeaderH);
   ctx.restore();
 
-  const colJamaahCenterX = innerX + 180;
-  const colMunfaridCenterX = innerX + 270;
-  const colTepatCenterX = innerX + 365;
+  const colJamaahCenterX = innerX + 165;
+  const colMunfaridCenterX = innerX + 240;
+  const colHaidCenterX = innerX + 305;
+  const colTepatCenterX = innerX + 375;
   const colMissedCenterX = innerX + 465;
   const colTelatRightX = innerX + innerW - 16;
 
@@ -907,8 +985,9 @@ export function downloadSantriOverallReportCardPng({
   ctx.fillText('Waktu Sholat', innerX + 16, y + 23);
   drawCenteredText('Jamaah', colJamaahCenterX, y + 23);
   drawCenteredText('Munfarid', colMunfaridCenterX, y + 23);
-  drawCenteredText('Tepat Waktu', colTepatCenterX, y + 23);
-  drawCenteredText('Tdk Melapor', colMissedCenterX, y + 23);
+  drawCenteredText('Haid', colHaidCenterX, y + 23);
+  drawCenteredText('Tepat', colTepatCenterX, y + 23);
+  drawCenteredText('Tdk Lapor', colMissedCenterX, y + 23);
   const hdrTelat = 'Telat';
   const hdrTelatW = ctx.measureText(hdrTelat).width;
   ctx.fillText(hdrTelat, colTelatRightX - hdrTelatW, y + 23);
@@ -943,6 +1022,11 @@ export function downloadSantriOverallReportCardPng({
     ctx.fillStyle = '#334155';
     ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
     drawCenteredText(`${st.munfarid}`, colMunfaridCenterX, ry + 26);
+
+    // Haid count
+    ctx.fillStyle = st.haid > 0 ? '#BE123C' : '#94A3B8';
+    ctx.font = st.haid > 0 ? '700 12px ui-monospace, SFMono-Regular, Menlo, monospace' : '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    drawCenteredText(`${st.haid}`, colHaidCenterX, ry + 26);
 
     // Tepat Waktu count
     ctx.fillStyle = '#059669';
@@ -984,6 +1068,10 @@ export function downloadSantriOverallReportCardPng({
   ctx.fillStyle = '#0F172A';
   ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
   drawCenteredText(`${totalMunfarid}`, colMunfaridCenterX, totalRy + 26);
+
+  ctx.fillStyle = totalHaid > 0 ? '#BE123C' : '#64748B';
+  ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  drawCenteredText(`${totalHaid}`, colHaidCenterX, totalRy + 26);
 
   ctx.fillStyle = '#059669';
   ctx.font = '700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace';
